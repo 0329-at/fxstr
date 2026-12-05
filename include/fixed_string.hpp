@@ -215,7 +215,7 @@ public:
         static_assert(Pos + Count <= N, "substr range extends past the end of the string");
         CharT text[Count + 1]{};  // Count characters plus the trailing '\0'
         std::ranges::copy_n(data_ + Pos, static_cast<difference_type>(Count), text);
-        return basic_fixed_string<CharT, Count>(text);
+        return basic_fixed_string<CharT, Count>(text, text + Count);
     }
 
     // ---------- Concatenation: the result size is computed at compile time ----------
@@ -226,7 +226,7 @@ public:
         CharT text[N + N2 + 1]{};  // N + N2 characters plus the trailing '\0'
         std::ranges::copy(lhs, text);
         std::ranges::copy(rhs, text + N);
-        return basic_fixed_string<CharT, N + N2>(text);
+        return basic_fixed_string<CharT, N + N2>(text, text + N + N2);
     }
 
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
@@ -235,7 +235,7 @@ public:
         CharT text[N + 2]{};  // N + 1 characters plus the trailing '\0'
         std::ranges::copy(lhs, text);
         text[N] = rhs;
-        return basic_fixed_string<CharT, N + 1>(text);
+        return basic_fixed_string<CharT, N + 1>(text, text + N + 1);
     }
 
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
@@ -244,7 +244,7 @@ public:
         CharT text[1 + N + 1]{};  // 1 + N characters plus the trailing '\0'
         text[0] = lhs;
         std::ranges::copy(rhs, text + 1);
-        return basic_fixed_string<CharT, 1 + N>(text);
+        return basic_fixed_string<CharT, 1 + N>(text, text + 1 + N);
     }
 
     // fixed_string + literal: the literal's extent determines the result size.
@@ -256,7 +256,7 @@ public:
         CharT text[N + N2]{};  // N + N2 - 1 characters plus the trailing '\0'
         std::ranges::copy(lhs, text);
         std::ranges::copy_n(rhs, static_cast<difference_type>(N2 - 1), text + N);
-        return basic_fixed_string<CharT, N + N2 - 1>(text);
+        return basic_fixed_string<CharT, N + N2 - 1>(text, text + N + N2 - 1);
     }
 
     // literal + fixed_string
@@ -268,7 +268,7 @@ public:
         CharT text[N1 + N]{};  // N1 + N - 1 characters plus the trailing '\0'
         std::ranges::copy_n(lhs, static_cast<difference_type>(N1 - 1), text);
         std::ranges::copy(rhs, text + N1 - 1);
-        return basic_fixed_string<CharT, N1 + N - 1>(text);
+        return basic_fixed_string<CharT, N1 + N - 1>(text, text + N1 + N - 1);
     }
 
     // ---------- Comparison ----------
