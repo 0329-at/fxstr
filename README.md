@@ -74,6 +74,11 @@ feature-test macros and only those extras are dropped on older standard librarie
 Exceptions are optional too: the header compiles with `-fno-exceptions` (MSVC
 `/EHs-c-`), in which case `at()` terminates instead of throwing.
 
+Deducing `N` from the initializer (`fxstr::fixed_string s = "abc";`) relies on
+alias-template class argument deduction, which GCC 11 and Clang 14 do not implement.
+The header itself still builds there; write the size explicitly instead:
+`fxstr::fixed_string<3> s = "abc";`.
+
 To build the demo, tests and examples you also need [xmake](https://xmake.io) ≥ 2.9.
 The configure step fails with a readable message when the compiler lacks C++20:
 

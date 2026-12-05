@@ -67,6 +67,10 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 这两项额外能力。异常同样可选：头文件可用 `-fno-exceptions`（MSVC `/EHs-c-`）编译，
 此时 `at()` 越界会终止程序而不是抛异常。
 
+从初始化表达式推导 `N`（`fxstr::fixed_string s = "abc";`）依赖别名模板的类模板实参
+推导，GCC 11 与 Clang 14 尚未实现。头文件本身仍可在这些编译器上编译，只需显式写出
+长度：`fxstr::fixed_string<3> s = "abc";`。
+
 构建 demo、测试和示例还需要 [xmake](https://xmake.io) ≥ 2.9；库本身不依赖构建系统。
 若编译器不满足 C++20，configure 阶段会给出可读的错误：
 
