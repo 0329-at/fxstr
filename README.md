@@ -41,6 +41,7 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 
 ## Contents
 
+- [Characteristics](#characteristics)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -52,6 +53,18 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 - [Differences from P3094R6](#differences-from-p3094r6)
 - [Project layout](#project-layout)
 - [License](#license)
+
+## Characteristics
+
+| Property | Value |
+| --- | --- |
+| Distribution | single header, `#include <fixed_string.hpp>` |
+| Dependencies | C++ standard library only |
+| Object layout | `N + 1` bytes with a trailing `'\0'`; standard layout and trivially copyable |
+| Heap allocation | none |
+| Exceptions | not required; `-fno-exceptions` is supported |
+| Interface | P3094R6 `std::basic_fixed_string` |
+
 
 ## Requirements
 
