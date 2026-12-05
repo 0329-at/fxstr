@@ -11,6 +11,12 @@
 // proposal specifies.
 #pragma once
 
+// Library version. Keep in sync with CMakeLists.txt and xmake.lua (checks live in the test).
+#define FXSTR_VERSION_MAJOR 1
+#define FXSTR_VERSION_MINOR 2
+#define FXSTR_VERSION_PATCH 0
+#define FXSTR_VERSION "1.2.0"
+
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -45,24 +51,45 @@
 #define FXSTR_NODISCARD(message) [[nodiscard]]
 #endif
 
+// Contract checks are configurable per build:
+//   * define FXSTR_NO_CHECKS to compile them out entirely -- a violated precondition is
+//     then undefined behaviour, as in the proposal; use it for release or embedded builds
+//     where the branches are not acceptable;
+//   * define FXSTR_ASSERT(condition) to replace the debug assertion handler.
+#ifndef FXSTR_ASSERT
+#define FXSTR_ASSERT(condition) assert(condition)
+#endif
+
 namespace fxstr {
 
 namespace detail {
 
 // Contract check: a violation is a compile error during constant evaluation and
 // immediate termination at runtime (in debug builds it trips the assertion first).
-constexpr void expects(bool condition) {
+// With FXSTR_NO_CHECKS the whole check disappears.
+constexpr void expects([[maybe_unused]] bool condition) {
+#if defined(FXSTR_NO_CHECKS)
+    return;
+#else
     if (condition)
         return;
     if (std::is_constant_evaluated()) {
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
         throw "fixed_string: precondition violated";  // reaching this line during constant
                                                       // evaluation fails the build
+#else
+        std::abort();  // exceptions disabled: also fails the build during constant evaluation
+#endif
     }
-    assert(condition);
+    FXSTR_ASSERT(condition);
     std::abort();
+#endif
 }
 
 }  // namespace detail
+
+// Version of this header as a string_view, for runtime reporting.
+inline constexpr std::string_view version = FXSTR_VERSION;
 
 /**
  * @brief Fixed-capacity string with the size encoded in the type.
@@ -177,7 +204,11 @@ public:
 
     [[nodiscard]] constexpr const_reference at(size_type pos) const {
         if (pos >= N) {
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
             throw std::out_of_range("basic_fixed_string::at");
+#else
+            std::abort();  // exceptions are disabled: terminate instead of throwing
+#endif
         }
         return data()[pos];
     }

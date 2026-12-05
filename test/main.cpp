@@ -22,6 +22,12 @@ namespace {
 using fxstr::basic_fixed_string;
 using fxstr::fixed_string;
 
+// The version macros in the header must match the project version.
+static_assert(FXSTR_VERSION_MAJOR == 1);
+static_assert(FXSTR_VERSION_MINOR == 2);
+static_assert(FXSTR_VERSION_PATCH == 0);
+static_assert(fxstr::version == "1.2.0");
+
 // A check that does not depend on NDEBUG.
 void check(bool condition, const char* what) {
     if (!condition) {
@@ -117,7 +123,10 @@ int main() {
     lhs.swap(rhs);
     check(lhs.view() == "hello" && rhs.view() == "world", "basic_fixed_string::swap");
 
-    // at() throws std::out_of_range for an out-of-bounds index.
+    // at() throws std::out_of_range for an out-of-bounds index. When exceptions are
+    // disabled the library terminates instead, so the throwing path is only compiled
+    // with exception support enabled.
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
     bool threw = false;
     try {
         (void)lhs.at(5);
@@ -125,6 +134,7 @@ int main() {
         threw = true;
     }
     check(threw, "at(5) should throw std::out_of_range");
+#endif
     check(lhs.at(0) == 'h' && lhs.at(4) == 'o', "at() with valid indices");
 
     // libstdc++'s std::hash<string_view>::operator() is not constexpr, so compare at runtime.

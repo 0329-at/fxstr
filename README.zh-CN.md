@@ -49,6 +49,8 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
   （`sizeof(fixed_string<N>) == N + 1`，满足 `std::is_trivially_copyable_v`）。
 - **标准互操作** — 隐式 `std::string_view`、`std::hash`、`std::formatter`、迭代器、
   ranges、流输出。
+- **运行期设施可选** — 支持 `-fno-exceptions` 编译；契约检查可以按需关闭，便于
+  release 或嵌入式构建。
 
 ## 环境要求
 
@@ -62,13 +64,43 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 | Apple Clang | **15.0** | `<format>` 支持取决于 Xcode SDK |
 
 `<format>` 与 `std::from_range` 是可选的：头文件通过特性宏探测，老标准库上只会少掉
-这两项额外能力。
+这两项额外能力。异常同样可选：头文件可用 `-fno-exceptions`（MSVC `/EHs-c-`）编译，
+此时 `at()` 越界会终止程序而不是抛异常。
 
 构建 demo、测试和示例还需要 [xmake](https://xmake.io) ≥ 2.9；库本身不依赖构建系统。
 若编译器不满足 C++20，configure 阶段会给出可读的错误：
 
 ```text
 error: fxstr requires C++20 or newer (concepts, ranges, three-way comparison)
+```
+
+## 配置
+
+契约检查与版本信息可通过几个宏调整，全部可选：
+
+| 宏 | 默认值 | 作用 |
+| --- | --- | --- |
+| `FXSTR_ASSERT(condition)` | `assert(condition)` | debug 构建里前置条件失败时的断言处理 |
+| `FXSTR_NO_CHECKS` | 未定义 | 完全去掉契约检查；违反前置条件是未定义行为 |
+
+```cpp
+// 方式一：release 构建中去掉检查。
+#define FXSTR_NO_CHECKS
+#include <fixed_string.hpp>
+
+// 方式二：把 debug 断言接到自己的处理器。
+#define FXSTR_ASSERT(c) my_assert(c)
+#include <fixed_string.hpp>
+```
+
+前置条件在常量求值阶段被违反是编译错误，运行期则直接终止。关闭异常后头文件仍可编译：
+`at()` 越界改为终止进程。
+
+版本既有宏也有 `std::string_view` 形式：
+
+```cpp
+static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 2);
+std::cout << fxstr::version;   // "1.2.0"
 ```
 
 ## consteval 语义
@@ -141,6 +173,12 @@ add_includedirs("path/to/fxstr/include")
 add_includedirs("third_party/fxstr/include")
 ```
 
+也可以先安装到前缀目录，再在消费方引用：
+
+```bash
+xmake install -y fxstr --installdir=/your/prefix
+```
+
 ### CMake（FetchContent）
 
 ```cmake
@@ -149,12 +187,43 @@ include(FetchContent)
 FetchContent_Declare(
     fxstr
     GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG        v1.1.0)
+    GIT_TAG        v1.2.0)
 
 FetchContent_MakeAvailable(fxstr)
 
 target_link_libraries(my_app PRIVATE fxstr::fxstr)
 ```
+
+### CMake（已安装的包）
+
+安装时会同时装好可重定位的 CMake 包（`fxstrConfig.cmake`、版本文件，以及给
+pkg-config 用的 `fxstr.pc`）：
+
+```bash
+cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/your/prefix
+cmake --install build
+```
+
+```cmake
+find_package(fxstr 1.2 CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE fxstr::fxstr)
+```
+
+```bash
+# pkg-config 用户
+g++ -std=c++20 $(pkg-config --cflags fxstr) main.cpp
+```
+
+### vcpkg（overlay port）
+
+仓库自带 port，不必等 vcpkg 注册表更新：
+
+```bash
+git clone https://github.com/0329-at/fxstr.git
+vcpkg install fxstr --overlay-ports=./fxstr/ports
+```
+
+之后照常 `find_package(fxstr CONFIG REQUIRED)`。
 
 ### 直接给编译器参数
 
@@ -257,9 +326,12 @@ xmake test -y
 ├── src/main.cpp                # demo：编译期 IPv4 解析
 ├── test/main.cpp               # 自测（编译期 + 运行期断言）
 ├── examples/                   # 三个可独立编译的小例子
-├── CMakeLists.txt              # 供 FetchContent 使用的 CMake INTERFACE 目标
+├── ci/                         # CI 使用的消费方工程与头文件检查
+├── cmake/                      # CMake 包配置与 pkg-config 模板
+├── ports/fxstr/                # vcpkg overlay port
+├── CMakeLists.txt              # CMake INTERFACE 目标（FetchContent 与安装包）
 ├── xmake.lua                   # 构建系统：库、demo、测试、示例
-├── .github/workflows/ci.yml    # GCC / Clang / MSVC CI
+├── CHANGELOG.md
 ├── LICENSE
 └── COPYRIGHT
 ```

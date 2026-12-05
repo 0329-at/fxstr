@@ -54,6 +54,8 @@ without any runtime parser.
   (`sizeof(fixed_string<N>) == N + 1`, `std::is_trivially_copyable_v`).
 - **Standard interop** — implicit `std::string_view`, `std::hash`, `std::formatter`,
   iterators, ranges, stream output.
+- **Free choice of runtime facilities** — compiles with `-fno-exceptions`, and contract
+  checks can be disabled for release or embedded builds.
 
 ## Requirements
 
@@ -69,12 +71,45 @@ The library itself is a single header and needs **C++20** (concepts, ranges,
 
 `<format>` and `std::from_range` are optional: the header detects them through
 feature-test macros and only those extras are dropped on older standard libraries.
+Exceptions are optional too: the header compiles with `-fno-exceptions` (MSVC
+`/EHs-c-`), in which case `at()` terminates instead of throwing.
 
 To build the demo, tests and examples you also need [xmake](https://xmake.io) ≥ 2.9.
 The configure step fails with a readable message when the compiler lacks C++20:
 
 ```text
 error: fxstr requires C++20 or newer (concepts, ranges, three-way comparison)
+```
+
+## Configuration
+
+Contract checking and version reporting are configurable with a few macros; none of
+them has to be defined.
+
+| Macro | Default | Effect |
+| --- | --- | --- |
+| `FXSTR_ASSERT(condition)` | `assert(condition)` | Handler used by debug builds when a precondition fails |
+| `FXSTR_NO_CHECKS` | not defined | Compiles contract checks out entirely; a violation is undefined behaviour |
+
+```cpp
+// Option 1: remove the checks from a release build.
+#define FXSTR_NO_CHECKS
+#include <fixed_string.hpp>
+
+// Option 2: route the debug assertion through your own handler.
+#define FXSTR_ASSERT(c) my_assert(c)
+#include <fixed_string.hpp>
+```
+
+A precondition violation is a compile error during constant evaluation and terminates
+at runtime. With exceptions disabled the header still compiles: `at()` aborts instead
+of throwing `std::out_of_range`.
+
+Version information is available both as macros and as a `std::string_view`:
+
+```cpp
+static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 2);
+std::cout << fxstr::version;   // "1.2.0"
 ```
 
 ## Consteval semantics
@@ -149,6 +184,13 @@ add_includedirs("path/to/fxstr/include")
 add_includedirs("third_party/fxstr/include")
 ```
 
+The project can also be installed into a prefix and consumed from there:
+
+```bash
+xmake install -y fxstr --installdir=/your/prefix
+# adds -I/your/prefix/include to the consumer
+```
+
 ### CMake (FetchContent)
 
 ```cmake
@@ -157,12 +199,44 @@ include(FetchContent)
 FetchContent_Declare(
     fxstr
     GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG        v1.1.0)
+    GIT_TAG        v1.2.0)
 
 FetchContent_MakeAvailable(fxstr)
 
 target_link_libraries(my_app PRIVATE fxstr::fxstr)
 ```
+
+### CMake (installed package)
+
+Installing the project also installs a relocatable CMake package (`fxstrConfig.cmake`,
+version file and a `fxstr.pc` for pkg-config):
+
+```bash
+cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/your/prefix
+cmake --install build
+```
+
+```cmake
+find_package(fxstr 1.2 CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE fxstr::fxstr)
+```
+
+```bash
+# pkg-config users
+g++ -std=c++20 $(pkg-config --cflags fxstr) main.cpp
+```
+
+### vcpkg (overlay port)
+
+The repository ships the port itself, so it can be used without waiting for a
+vcpkg registry update:
+
+```bash
+git clone https://github.com/0329-at/fxstr.git
+vcpkg install fxstr --overlay-ports=./fxstr/ports
+```
+
+Then `find_package(fxstr CONFIG REQUIRED)` works as usual.
 
 ### Plain compiler flags
 
@@ -265,9 +339,12 @@ The only functional extension is `substr`; everything else mirrors the proposal.
 ├── src/main.cpp                # demo: compile-time IPv4 parser
 ├── test/main.cpp               # self-test (compile-time + runtime checks)
 ├── examples/                   # three small, self-contained examples
+├── ci/                         # consumer projects and header check used by CI
+├── cmake/                      # CMake package config and pkg-config templates
+├── ports/fxstr/                # vcpkg overlay port
 ├── CMakeLists.txt              # CMake INTERFACE target for FetchContent users
 ├── xmake.lua                   # build system: library, demo, tests, examples
-├── .github/workflows/ci.yml    # GCC / Clang / MSVC CI
+├── CHANGELOG.md
 ├── LICENSE
 └── COPYRIGHT
 ```

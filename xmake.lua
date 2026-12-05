@@ -1,6 +1,6 @@
 -- fxstr: a zero-dependency, header-only fixed-capacity string for C++20.
 set_project("fxstr")
-set_version("1.1.0")
+set_version("1.2.0")
 set_xmakever("2.9.0")
 
 add_rules("mode.debug", "mode.release")
@@ -40,6 +40,7 @@ target("fxstr")
     add_headerfiles("include/*.hpp")
     add_includedirs("include", { public = true })
     add_installfiles("include/*.hpp", { prefixdir = "include" })
+    add_installfiles("LICENSE", "COPYRIGHT", { prefixdir = "share/fxstr" })
     on_config(function (target)
         assert(target:check_cxxsnippets(cxx20_probe),
                "fxstr requires C++20 or newer (concepts, ranges, three-way comparison)")

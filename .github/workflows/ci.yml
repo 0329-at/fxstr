@@ -49,6 +49,87 @@ jobs:
       - name: Test
         run: xmake test -y
 
+  # Proof that the documented minimum compiler versions actually work: GCC 11 ships in
+  # Ubuntu 22.04, Clang 14 does as well. Neither has <format>, so only the header is
+  # compiled here (the demo/tests use std::format and need a newer standard library).
+  minimum:
+    name: minimum / ${{ matrix.cxx }}
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [gcc, clang]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Configure (runs the C++20 probe)
+        run: xmake f -y -m release --toolchain=${{ matrix.cxx }}
+
+      - name: Compile the header without <format>
+        run: ${{ matrix.cxx }} -std=c++20 -Iinclude -Wall -Wextra -Wpedantic -Werror ci/header-check.cpp -o header-check
+
+      - name: Run the header check
+        run: ./header-check
+
+  # The header must compile and pass its self-test with exceptions disabled, with and
+  # without the optional contract checks.
+  no-exceptions:
+    name: no exceptions (${{ matrix.checks }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        checks: [on, off]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Configure
+        run: >
+          xmake f -y -m release --toolchain=gcc
+          --cxflags="-fno-exceptions" --ldflags="-fno-exceptions"
+          ${{ matrix.checks == 'off' && '--defines=FXSTR_NO_CHECKS' || '' }}
+
+      - name: Build and run the self-test
+        run: |
+          xmake build -y fxstr_test
+          xmake run fxstr_test
+
+  # AddressSanitizer + UndefinedBehaviorSanitizer over the whole test suite.
+  sanitizers:
+    name: sanitizers
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Configure
+        run: >
+          xmake f -y -m debug --toolchain=gcc
+          --cxflags="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          --ldflags="-fsanitize=address,undefined"
+
+      - name: Build and run the self-test
+        run: |
+          xmake build -y fxstr_test
+          xmake run fxstr_test
+
   cmake:
     name: cmake
     runs-on: ubuntu-latest
@@ -68,3 +149,19 @@ jobs:
           ./build/example_01_compile_time
           ./build/example_02_runtime
           ./build/example_03_interop
+
+      - name: Install
+        run: cmake --install build --prefix "$PWD/install"
+
+      - name: Build a consumer with find_package(fxstr CONFIG)
+        run: |
+          cmake -S ci/cmake-consumer -B consumer -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build consumer --parallel
+          ./consumer/consumer
+
+      - name: Build a consumer with pkg-config
+        run: |
+          export PKG_CONFIG_PATH="$PWD/install/lib/pkgconfig"
+          test "$(pkg-config --modversion fxstr)" = "1.2.0"
+          g++ -std=c++20 $(pkg-config --cflags fxstr) ci/cmake-consumer/main.cpp -o pkg-consumer
+          ./pkg-consumer
