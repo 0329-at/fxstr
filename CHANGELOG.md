@@ -32,6 +32,9 @@ All notable changes to fxstr are documented here. The format follows
 ### Fixed
 
 - `test/main.cpp` no longer uses `try`/`catch` when exceptions are disabled.
+- GCC 11 + PIE builds: `detail::expects` and `at()` no longer contain `throw` expressions
+  inside constexpr functions, which made the linker reject the build with
+  `warning: creating DT_TEXTREL in a PIE` / `relocation against '_ZTIPKc'`.
 
 ## [1.1.0] - 2026-12-05
 
