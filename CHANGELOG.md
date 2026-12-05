@@ -6,6 +6,16 @@ All notable changes to fxstr are documented here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- The separate demo executable (`src/main.cpp`); the compile-time IPv4 example is shown in
+  the README and the self-test plus examples cover the same functionality.
+
+### Changed
+
+- README restructured and rewritten in both languages: consistent section order, stable
+  anchors, and a table of CI-verified configurations.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added

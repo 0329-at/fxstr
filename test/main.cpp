@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 0329-at
 //
-// Library self-test, run by `xmake test` or `xmake run fixed_string_test`.
+// Library self-test, run by `xmake test` or `xmake run fxstr_test`.
 // Everything that can be checked at compile time is a static_assert; runtime behavior
 // (swap, at() exceptions, containers, formatting) lives in main().
 // Runtime checks use check() instead of assert(): NDEBUG in release builds would erase assert.

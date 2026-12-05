@@ -46,13 +46,7 @@ target("fxstr")
                "fxstr requires C++20 or newer (concepts, ranges, three-way comparison)")
     end)
 
--- Demo, self-test and examples are opt-in so that a bare `xmake` builds nothing else.
-target("fxstr_demo")
-    set_kind("binary")
-    set_default(false)
-    add_deps("fxstr")
-    add_files("src/*.cpp")
-
+-- Self-test and examples are opt-in, so a bare `xmake` builds only the library target.
 target("fxstr_test")
     set_kind("binary")
     set_default(false)

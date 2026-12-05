@@ -11,12 +11,9 @@ target_include_directories(fxstr INTERFACE
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_compile_features(fxstr INTERFACE cxx_std_20)
 
-# Opt-in demo and examples, mirroring the xmake targets.
-option(FXSTR_BUILD_EXAMPLES "Build the fxstr demo and examples" OFF)
+# Opt-in examples, mirroring the xmake targets.
+option(FXSTR_BUILD_EXAMPLES "Build the fxstr examples" OFF)
 if(FXSTR_BUILD_EXAMPLES)
-    add_executable(fxstr_demo src/main.cpp)
-    target_link_libraries(fxstr_demo PRIVATE fxstr::fxstr)
-
     foreach(name 01_compile_time 02_runtime 03_interop)
         add_executable(example_${name} examples/${name}.cpp)
         target_link_libraries(example_${name} PRIVATE fxstr::fxstr)

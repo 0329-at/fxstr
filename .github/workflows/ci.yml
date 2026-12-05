@@ -34,14 +34,13 @@ jobs:
       - name: Configure (checks C++20 support as well)
         run: xmake f -y -m release --toolchain=${{ matrix.cxx }}
 
-      - name: Build library, demo, tests and examples
+      - name: Build library, self-test and examples
         run: >
-          xmake build -y fxstr_demo fxstr_test
+          xmake build -y fxstr_test
           example_01_compile_time example_02_runtime example_03_interop
 
-      - name: Run demo and examples
+      - name: Run examples
         run: |
-          xmake run fxstr_demo
           xmake run example_01_compile_time
           xmake run example_02_runtime
           xmake run example_03_interop
@@ -51,7 +50,7 @@ jobs:
 
   # Proof that the documented minimum compiler versions actually work: GCC 11 ships in
   # Ubuntu 22.04, Clang 14 does as well. Neither has <format>, so only the header is
-  # compiled here (the demo/tests use std::format and need a newer standard library).
+  # compiled here (the self-test and examples use std::format and need a newer standard library).
   minimum:
     name: minimum / ${{ matrix.cxx }}
     runs-on: ubuntu-22.04
@@ -150,9 +149,8 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
-      - name: Run demo and examples
+      - name: Run examples
         run: |
-          ./build/fxstr_demo
           ./build/example_01_compile_time
           ./build/example_02_runtime
           ./build/example_03_interop
