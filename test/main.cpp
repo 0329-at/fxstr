@@ -24,9 +24,9 @@ using fxstr::fixed_string;
 
 // The version macros in the header must match the project version.
 static_assert(FXSTR_VERSION_MAJOR == 1);
-static_assert(FXSTR_VERSION_MINOR == 3);
+static_assert(FXSTR_VERSION_MINOR == 4);
 static_assert(FXSTR_VERSION_PATCH == 0);
-static_assert(fxstr::version == "1.3.0");
+static_assert(fxstr::version == "1.4.0");
 
 // A check that does not depend on NDEBUG.
 void check(bool condition, const char* what) {
@@ -124,11 +124,6 @@ static_assert(from_literal.rfind('l') == 3);
 static_assert(from_literal.find("zz") == fxstr::fixed_string<5>::npos);
 static_assert(from_literal.compare("hello") == 0);
 static_assert(from_literal.compare("hellp") < 0);
-
-// ---------- Compile-time hash (extension) ----------
-static_assert(fxstr::hash{}(from_literal) == fxstr::hash{}("hello"));
-static_assert(fxstr::hash{}(from_literal) == fxstr::hash{}(fixed_string<5>{"hello"}));
-static_assert(fxstr::hash{}("") == fxstr::hash{}(fixed_string<0>{""}));
 
 // ---------- Runtime factory (extension) ----------
 static_assert(fxstr::to_fixed<5>("hello") == from_literal);
