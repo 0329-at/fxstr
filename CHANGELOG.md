@@ -4,6 +4,18 @@ All notable changes to fxstr are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-06
+
+### Removed
+
+- `fxstr::to_fixed<N>()`, the runtime factory (breaking). Runtime construction uses the
+  iterator constructor: `fxstr::fixed_string<N>(begin, end)`.
+
+### Changed
+
+- The README runtime example builds values with the iterator constructor directly, and the
+  API and P3094R6 comparison tables no longer list a factory.
+
 ## [1.4.0] - 2026-12-05
 
 ### Removed

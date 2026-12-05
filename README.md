@@ -120,7 +120,7 @@ include(FetchContent)
 FetchContent_Declare(
     fxstr
     GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG        v1.4.0)
+    GIT_TAG        v1.5.0)
 
 FetchContent_MakeAvailable(fxstr)
 
@@ -135,7 +135,7 @@ cmake --install build
 ```
 
 ```cmake
-find_package(fxstr 1.4 CONFIG REQUIRED)
+find_package(fxstr 1.5 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE fxstr::fxstr)
 ```
 
@@ -199,12 +199,14 @@ HTTP/1.1 OK | 11 | view=HTTP/1.1 OK | count=1
 
 Literal construction, comparison and concatenation are `consteval`, as specified by
 P3094R6, so they are always evaluated at compile time. Runtime code copies a compile-time
-constant, builds a string from an iterator range, or uses `fxstr::to_fixed<N>()`:
+constant or builds a string from an iterator range:
 
 ```cpp
 constexpr fxstr::fixed_string method = "GET";    // constant expression
 fxstr::fixed_string<3> runtime_method = method;  // copy of a constant
-const auto key = fxstr::to_fixed<3>("GET");      // built at runtime
+
+std::string_view verb = "GET";
+fxstr::fixed_string<3> from_view(verb.begin(), verb.end());  // built at runtime
 
 // fxstr::fixed_string<3> bad = "GET";           // error: consteval call at runtime
 // runtime_method == "GET"                       // error: consteval comparison at runtime
@@ -236,8 +238,8 @@ A precondition violation is a compile error during constant evaluation and termi
 runtime. Version information is available as macros and as a `std::string_view`:
 
 ```cpp
-static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 4);
-std::cout << fxstr::version;   // "1.4.0"
+static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 5);
+std::cout << fxstr::version;   // "1.5.0"
 ```
 
 ## API
@@ -246,7 +248,6 @@ std::cout << fxstr::version;   // "1.4.0"
 | --- | --- |
 | Types | `basic_fixed_string<CharT, N>`, and the aliases `fixed_string<N>`, `fixed_u8string<N>`, `fixed_u16string<N>`, `fixed_u32string<N>`, `fixed_wstring<N>` |
 | Construction | string literal (`consteval`), one character per argument (`'a', 'b', 'c'`), iterator pair, `std::from_range`, copy |
-| Factory | `to_fixed<N>(string_view)`, `to_fixed<N>("literal")` |
 | Size | `size()`, `length()`, `max_size()`, `empty()`; the same values are available as `decltype(s)::size` |
 | Element access | `operator[]`, `at()`, `front()`, `back()` |
 | Iterators | `begin()`, `end()`, `cbegin()`, `cend()`, `rbegin()`, `rend()`, `crbegin()`, `crend()` |
@@ -259,7 +260,7 @@ std::cout << fxstr::version;   // "1.4.0"
 | Hashing | `std::hash` specialization, producing the same value as `std::hash<std::string_view>` |
 | Formatting | `std::formatter` specialization when `<format>` is available |
 
-`to_fixed` and the searching helpers are extensions; the rest is the interface from the
+The searching helpers are the only extension; the rest is the interface from the
 proposal.
 
 ### Compile-time properties
@@ -335,7 +336,6 @@ cmake --build build
 | Literal construction, comparison, concatenation | `consteval` | `consteval` |
 | Substrings | `substr<Pos, Count>()` provided | not provided |
 | Searching | `starts_with`, `ends_with`, `contains`, `find`, `rfind`, `compare`, `npos` | not provided |
-| Runtime factory | `to_fixed<N>()` provided | not provided |
 | `<format>` support | guarded by a feature-test macro | always available |
 
 ## Project layout

@@ -59,11 +59,11 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 | MSVC | 19.27（VS 2019 16.7） | 使用 `/std:c++20` |
 | Apple Clang | 17.0（Xcode 16.3） | `<format>` 取决于 Xcode SDK |
 
-`<format>` 与 `std::from_range` 都是可选的：头文件用特性宏检测，较老的标库上只是少了对应的
-功能。异常同样可选，头文件可以用 `-fno-exceptions`（MSVC `/EHs-c-`）编译，此时 `at()`
-改为终止进程而不是抛异常。
+`<format>` 与 `std::from_range` 都是可选的：头文件用宏检测
 
-构建测试与示例需要 [xmake](https://xmake.io) 2.9 或更新版本。编译器过旧时配置阶段会直接
+异常同样可选，可以用 `-fno-exceptions`（MSVC `/EHs-c-`）编译，此时 `at()`终止程序而不是抛异常。
+
+构建测试与示例需要 [xmake](https://xmake.io) 2.9 或更新版本。编译器配置阶段会直接
 失败并给出提示：
 
 ```text
@@ -108,7 +108,7 @@ include(FetchContent)
 FetchContent_Declare(
     fxstr
     GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG        v1.4.0)
+    GIT_TAG        v1.5.0)
 
 FetchContent_MakeAvailable(fxstr)
 
@@ -123,7 +123,7 @@ cmake --install build
 ```
 
 ```cmake
-find_package(fxstr 1.4 CONFIG REQUIRED)
+find_package(fxstr 1.5 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE fxstr::fxstr)
 ```
 
@@ -186,12 +186,13 @@ HTTP/1.1 OK | 11 | view=HTTP/1.1 OK | count=1
 ```
 
 字面量构造、比较与拼接遵循 P3094R6 的约定是 `consteval`，只在编译期求值。
-运行期代码可以拷贝编译期常量、用迭代器区间构造，或者使用 `fxstr::to_fixed<N>()`：
+运行期代码可以拷贝编译期常量，或者用迭代器区间构造：
 
 ```cpp
 constexpr fxstr::fixed_string method = "GET";    // 常量表达式
 fxstr::fixed_string<3> runtime_method = method;  // 拷贝常量
-const auto key = fxstr::to_fixed<3>("GET");      // 运行期构造
+std::string_view verb = "GET";
+fxstr::fixed_string<3> from_view(verb.begin(), verb.end());  // 运行期构造
 
 // fxstr::fixed_string<3> bad = "GET";           // 错误：运行期调用 consteval
 // runtime_method == "GET"                       // 错误：运行期调用 consteval 比较
@@ -223,8 +224,8 @@ if (runtime_method.view() == "GET") { /* ... */ } // 改用 std::string_view 比
 `std::string_view`：
 
 ```cpp
-static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 4);
-std::cout << fxstr::version;   // "1.4.0"
+static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 5);
+std::cout << fxstr::version;   // "1.5.0"
 ```
 
 ## API
@@ -233,7 +234,6 @@ std::cout << fxstr::version;   // "1.4.0"
 | --- | --- |
 | 类型 | `basic_fixed_string<CharT, N>`，以及别名 `fixed_string<N>`、`fixed_u8string<N>`、`fixed_u16string<N>`、`fixed_u32string<N>`、`fixed_wstring<N>` |
 | 构造 | 字符串字面量（`consteval`）、逐字符传入（`'a', 'b', 'c'`）、迭代器区间、`std::from_range`、拷贝 |
-| 工厂 | `to_fixed<N>(string_view)`、`to_fixed<N>("literal")` |
 | 容量 | `size()`、`length()`、`max_size()`、`empty()`；同样的值也可作为 `decltype(s)::size` 使用 |
 | 元素访问 | `operator[]`、`at()`、`front()`、`back()` |
 | 迭代 | `begin()`、`end()`、`cbegin()`、`cend()`、`rbegin()`、`rend()`、`crbegin()`、`crend()` |
@@ -246,7 +246,7 @@ std::cout << fxstr::version;   // "1.4.0"
 | 哈希 | `std::hash` 特化，结果与 `std::hash<std::string_view>` 相同 |
 | 格式化 | 有 `<format>` 时的 `std::formatter` 特化 |
 
-`to_fixed` 与查找函数是对 P3094R6 的扩展，其余接口遵循提案。
+查找函数是对 P3094R6 的唯一扩展，其余接口遵循提案。
 
 ### 编译期属性
 
@@ -319,7 +319,6 @@ cmake --build build
 | 字面量构造、比较、拼接 | `consteval` | `consteval` |
 | 子串 | 提供 `substr<Pos, Count>()` | 未提供 |
 | 查找 | 提供 `starts_with`、`ends_with`、`contains`、`find`、`rfind`、`compare`、`npos` | 未提供 |
-| 运行期工厂 | 提供 `to_fixed<N>()` | 未提供 |
 | `<format>` 支持 | 由特性宏守护 | 始终可用 |
 
 ## 项目结构
