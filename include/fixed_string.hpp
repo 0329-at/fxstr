@@ -64,6 +64,11 @@ namespace fxstr {
 
 namespace detail {
 
+// Runtime-only fallback for a violated contract. Calling a non-constexpr function is
+// what turns the violation into a compile-time diagnostic; the caller never reaches it
+// at runtime, where the assertion below terminates instead.
+[[noreturn]] inline void contract_violation() noexcept { std::abort(); }
+
 // Contract check: a violation is a compile error during constant evaluation and
 // immediate termination at runtime (in debug builds it trips the assertion first).
 // With FXSTR_NO_CHECKS the whole check disappears.
@@ -73,18 +78,19 @@ constexpr void expects([[maybe_unused]] bool condition) {
 #else
     if (condition)
         return;
-    if (std::is_constant_evaluated()) {
-#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
-        throw "fixed_string: precondition violated";  // reaching this line during constant
-                                                      // evaluation fails the build
-#else
-        std::abort();  // exceptions disabled: also fails the build during constant evaluation
-#endif
-    }
+    if (std::is_constant_evaluated())
+        contract_violation();
     FXSTR_ASSERT(condition);
     std::abort();
 #endif
 }
+
+// Runtime-only failure path for at(). It lives outside the constexpr function on
+// purpose: a throw inside a constexpr function makes GCC 11 + PIE emit a text
+// relocation against the exception's typeinfo, which the linker rejects.
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+[[noreturn]] inline void throw_out_of_range() { throw std::out_of_range("basic_fixed_string::at"); }
+#endif
 
 }  // namespace detail
 
@@ -205,7 +211,7 @@ public:
     [[nodiscard]] constexpr const_reference at(size_type pos) const {
         if (pos >= N) {
 #if defined(__cpp_exceptions) || defined(_CPPUNWIND)
-            throw std::out_of_range("basic_fixed_string::at");
+            detail::throw_out_of_range();
 #else
             std::abort();  // exceptions are disabled: terminate instead of throwing
 #endif
