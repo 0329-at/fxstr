@@ -1,0 +1,18 @@
+# Xmake cache
+.xmake/
+build/
+
+# MacOS Cache
+.DS_Store
+
+# MemSearch 会话记忆
+.memsearch/
+
+# clice LSP：索引/PCH/PCM 缓存与日志（clice 自己也会生成 .clice/.gitignore）
+.clice/
+
+# xmake 生成的编译数据库（含本机绝对路径），需要时用 `xmake project -k compile_commands` 重新生成
+compile_commands.json
+
+# 本地临时文件
+.tmp_*

@@ -1,0 +1,46 @@
+BasedOnStyle: LLVM
+
+Language: Cpp
+Standard: Latest
+
+# ---------- 缩进与宽度 ----------
+IndentWidth: 4
+AccessModifierOffset: -4  # public/private 相对类体左移 4 格
+ContinuationIndentWidth: 4
+ColumnLimit: 100
+
+# ---------- 指针与引用对齐 ----------
+PointerAlignment: Left   # int* p：* 靠近类型
+ReferenceAlignment: Left # const T& r：& 靠近类型
+
+# ---------- 大括号 ----------
+# Attach = K&R 风格，函数与 namespace 的左花括号放在行尾
+BreakBeforeBraces: Attach
+
+# ---------- 短语句与空行 ----------
+AllowShortFunctionsOnASingleLine: All
+AllowShortLambdasOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: Never # 单行 if 不好打断点，禁止
+AllowShortLoopsOnASingleLine: false
+InsertBraces: false
+
+# ---------- include 排序 ----------
+# 自动排序但保留人为分组：新增头文件不会把整块 include 打乱
+SortIncludes: CaseSensitive
+IncludeBlocks: Preserve
+
+# ---------- 现代 C++ 特性 ----------
+# 长模板参数列与 requires 子句换行更可读
+AlwaysBreakTemplateDeclarations: Yes
+IndentRequiresClause: true
+RequiresClausePosition: OwnLine
+
+# ---------- 对齐（保守） ----------
+# 连续赋值/声明不对齐：一行改动不会引起大片无关 diff
+AlignConsecutiveAssignments: false
+AlignConsecutiveDeclarations: false
+AlignConsecutiveMacros: false
+AlignOperands: AlignAfterOperator
+
+# ---------- 其他 ----------
+SpacesBeforeTrailingComments: 2 # 行尾注释前留 2 个空格

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.os }} / ${{ matrix.cxx }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            cxx: gcc
+          - os: ubuntu-latest
+            cxx: clang
+          - os: macos-latest
+            cxx: clang
+          - os: windows-latest
+            cxx: msvc
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Configure
+        run: xmake f -y -m release --toolchain=${{ matrix.cxx == 'msvc' && 'msvc' || matrix.cxx }}
+
+      - name: Build
+        run: xmake build -y fixed_string_demo fixed_string_test example_01_compile_time example_02_runtime example_03_interop
+
+      - name: Test
+        run: xmake test -y
