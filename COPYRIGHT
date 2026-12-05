@@ -1,13 +1,14 @@
-fixed_string —— 零依赖、仅头文件的 C++ 编译期定长字符串
+fixed_string — a zero-dependency, header-only fixed-capacity string for C++
 
 Copyright (c) 2026 0329-at
 
-本项目的全部源代码（包括 include/fixed_string.hpp、src/、test/、examples/、
-xmake.lua 与 CI 配置）均以 MIT 许可证发布，完整条款见同目录下的 LICENSE。
+All source files of this project (including include/fixed_string.hpp, src/, test/,
+examples/, xmake.lua and the CI configuration) are released under the MIT License.
+The full terms are in the LICENSE file in the same directory.
 
-每个源文件头部都以 SPDX 约定记录许可证与版权：
+Every source file records its license and copyright with SPDX identifiers:
 
     SPDX-License-Identifier: MIT
     Copyright (c) 2026 0329-at
 
-若你需要在产品文档中单独引用版权声明，请使用上面的两行文本。
+Use exactly the two lines above when a copyright notice is required elsewhere.

@@ -1,2 +1,2 @@
-# 统一换行符：源码在仓库里始终是 LF，检出到 Windows 也不会把 CRLF 带进补丁。
+# Normalize line endings: sources stay LF in the repository, even when checked out on Windows.
 * text=auto eol=lf

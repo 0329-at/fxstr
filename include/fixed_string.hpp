@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 0329-at
 //
-// fixed_string.hpp —— 参考 P3094R6 实现的零依赖编译期定长字符串（仅头文件库）
+// fixed_string.hpp -- a zero-dependency, header-only fixed-capacity string for C++20.
 //
-// 与 P3094R6 <fixed_string> 的差异（有意为之）：
-//   * 字面量构造、字面量比较、字面量拼接用 constexpr 而不是 consteval：
-//     字面量天然在编译期求值，同时让运行期变量也能和字面量比较/拼接；
-//   * 额外提供 substr<Pos, Count>()（P3094 没有，编译期定长的子串才方便）；
-//   * from_range 构造与 std::formatter 特化用特性测试宏守护，兼容 C++20/23 编译器。
+// The interface follows the P3094R6 proposal, with three deliberate differences:
+//   * literal construction, comparison and concatenation are constexpr, not consteval,
+//     so runtime objects can be compared/concatenated with literals as well;
+//   * substr<Pos, Count>() is provided as an extension;
+//   * from_range construction and the std::formatter specialization are guarded by
+//     feature-test macros, so the header also builds with C++20 compilers.
 #pragma once
 
 #include <algorithm>
@@ -17,7 +18,6 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdlib>
-#include <format>
 #include <iterator>
 #include <ostream>
 #include <ranges>
@@ -26,7 +26,19 @@
 #include <type_traits>
 #include <utility>
 
-// C++26 才支持「带理由」的 [[nodiscard(msg)]]；更早的标准退化成普通的 [[nodiscard]]。
+// <format> is optional: with a C++20 toolchain that does not ship it yet, the header
+// still provides everything else; only the std::formatter specialization is dropped.
+#if defined(__has_include)
+#if __has_include(<format>)
+#include <format>
+#define FXSTR_HAS_FORMAT 1
+#endif
+#else
+#include <format>
+#define FXSTR_HAS_FORMAT 1
+#endif
+
+// C++26 supports [[nodiscard("reason")]]; older standards fall back to a plain [[nodiscard]].
 #if __cplusplus > 202302L
 #define FXSTR_NODISCARD(message) [[nodiscard(message)]]
 #else
@@ -37,12 +49,14 @@ namespace fxstr {
 
 namespace detail {
 
-// 契约检查：常量求值时直接让编译失败；运行期 Debug 触发断言，Release（NDEBUG）也立即终止。
+// Contract check: a violation is a compile error during constant evaluation and
+// immediate termination at runtime (in debug builds it trips the assertion first).
 constexpr void expects(bool condition) {
     if (condition)
         return;
     if (std::is_constant_evaluated()) {
-        throw "fixed_string: precondition violated";  // 常量求值走到这里 = 编译错误
+        throw "fixed_string: precondition violated";  // reaching this line during constant
+                                                      // evaluation fails the build
     }
     assert(condition);
     std::abort();
@@ -51,52 +65,57 @@ constexpr void expects(bool condition) {
 }  // namespace detail
 
 /**
- * @brief 编译期定长字符串
+ * @brief Fixed-capacity string with the size encoded in the type.
  *
- * 满足 P3094R6 对 std::basic_fixed_string 的要求：structural type（可以当非类型模板参数）、
- * 不可变、连续存储、[data(), data() + size()] 之后紧跟一个值初始化的 '\0'。
+ * Satisfies the P3094R6 requirements for std::basic_fixed_string: it is a structural
+ * type (usable as a non-type template parameter), immutable, contiguous, and always
+ * followed by a value-initialized '\0' after [data(), data() + size()).
  *
- * @tparam CharT 字符类型
- * @tparam N 字符个数（不含结尾的 '\0'）
+ * @tparam CharT character type
+ * @tparam N     number of characters, excluding the trailing '\0'
  */
 template <typename CharT, std::size_t N>
 class basic_fixed_string {
 public:
-    // 数据成员必须 public：这样整个类型才是 structural type，才能当非类型模板参数
+    // The data member must be public for the type to remain a structural type,
+    // which is what allows it to be used as a non-type template parameter.
     CharT data_[N + 1] = {};
 
-    // C++26 的 = delete("理由")：让「给固定字符串单独申请堆内存」直接编译失败，
-    // 并把原因打在编译错误里。字符本来就存在对象内部，堆分配纯属多余。
-    // 注意只删普通 new：placement new 要留着，容器才能把 fixed_string 放进自己的存储里。
+    // C++26 allows deleting allocation with a reason; on older standards the message
+    // is not available but the overloads are still deleted. Only the ordinary new is
+    // removed: placement new must stay available so containers can store the object.
 #if __cplusplus > 202302L
-    void* operator new(std::size_t) = delete ("fixed_string 的字符已经存在对象里，不需要堆内存");
-    void* operator new[](std::size_t) = delete ("fixed_string 的字符已经存在对象里，不需要堆内存");
+    void* operator new(std::size_t) = delete (
+        "fixed_string stores its characters inside the object; heap allocation is unnecessary");
+    void* operator new[](std::size_t) = delete (
+        "fixed_string stores its characters inside the object; heap allocation is unnecessary");
 #else
     void* operator new(std::size_t) = delete;
     void* operator new[](std::size_t) = delete;
 #endif
 
-    // ---------- 类型别名 ----------
+    // ---------- Type aliases ----------
     using value_type = CharT;
     using pointer = value_type*;
     using const_pointer = const value_type*;
     using reference = value_type&;
     using const_reference = const value_type&;
     using const_iterator = const value_type*;
-    using iterator = const_iterator;  // 不可变，iterator 与 const_iterator 是同一个类型
+    using iterator = const_iterator;  // immutable: iterator and const_iterator are the same type
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
     using reverse_iterator = const_reverse_iterator;
     using size_type = std::size_t;
     using difference_type = std::ptrdiff_t;
 
-    // ---------- 构造与赋值 ----------
-    // 逐个字符构造：basic_fixed_string<'a', 'b', 'c'>
+    // ---------- Construction and assignment ----------
+    // One character per argument: basic_fixed_string<'a', 'b', 'c'>.
     template <std::same_as<CharT>... Chars>
         requires(sizeof...(Chars) == N) && (... && !std::is_pointer_v<Chars>)
     constexpr explicit basic_fixed_string(Chars... chars) noexcept : data_{chars..., CharT{}} {}
 
-    // 从字符数组构造：数组长度必须刚好是 N + 1（最后一个是 '\0'）。
-    // 写成 constexpr 而不是 consteval：字面量天然在编译期求值，运行期的数组也能构造。
+    // From a character array whose extent is exactly N + 1 (the last element is '\0').
+    // constexpr rather than consteval: literals are folded at compile time anyway, and
+    // runtime arrays can use the same constructor.
     constexpr basic_fixed_string(const CharT (&txt)[N + 1]) noexcept {
         detail::expects(txt[N] == CharT{});
         for (std::size_t i = 0; i < N; ++i) {
@@ -104,7 +123,7 @@ public:
         }
     }
 
-    // 从迭代器区间构造
+    // From an iterator/sentinel pair.
     template <std::input_iterator It, std::sentinel_for<It> S>
         requires std::same_as<std::iter_value_t<It>, CharT>
     constexpr basic_fixed_string(It begin, S end) {
@@ -114,7 +133,7 @@ public:
         }
     }
 
-    // 从范围构造（C++23 from_range；标准库没提供 from_range_t 时不声明）
+    // From a range (C++23 std::from_range; not declared when the library lacks it).
 #if defined(__cpp_lib_containers_ranges)
     template <std::ranges::input_range R>
         requires std::same_as<std::ranges::range_value_t<R>, CharT>
@@ -129,7 +148,7 @@ public:
     constexpr basic_fixed_string(const basic_fixed_string&) noexcept = default;
     constexpr basic_fixed_string& operator=(const basic_fixed_string&) noexcept = default;
 
-    // ---------- 迭代器 ----------
+    // ---------- Iterators ----------
     [[nodiscard]] constexpr const_iterator begin() const noexcept { return data(); }
     [[nodiscard]] constexpr const_iterator end() const noexcept { return data() + size(); }
     [[nodiscard]] constexpr const_iterator cbegin() const noexcept { return begin(); }
@@ -143,13 +162,15 @@ public:
     [[nodiscard]] constexpr const_reverse_iterator crbegin() const noexcept { return rbegin(); }
     [[nodiscard]] constexpr const_reverse_iterator crend() const noexcept { return rend(); }
 
-    // ---------- 容量：integral_constant 既能当值又能当函数调用 ----------
+    // ---------- Capacity ----------
+    // integral_constant works both as a value (fixed_string<5>::size) and as a call
+    // (str.size()), matching the P3094 interface.
     static constexpr std::integral_constant<size_type, N> size{};
     static constexpr std::integral_constant<size_type, N> length{};
     static constexpr std::integral_constant<size_type, N> max_size{};
     static constexpr std::bool_constant<N == 0> empty{};
 
-    // ---------- 元素访问 ----------
+    // ---------- Element access ----------
     [[nodiscard]] constexpr const_reference operator[](size_type pos) const {
         detail::expects(pos < N);
         return data()[pos];
@@ -171,88 +192,87 @@ public:
         return data()[N - 1];
     }
 
-    // ---------- 修改 ----------
+    // ---------- Modifiers ----------
     constexpr void swap(basic_fixed_string& other) noexcept {
         std::swap_ranges(data_, data_ + N, other.data_);
     }
 
-    // ---------- 字符串操作 ----------
+    // ---------- String operations ----------
     [[nodiscard]] constexpr const_pointer c_str() const noexcept { return data_; }
     [[nodiscard]] constexpr const_pointer data() const noexcept { return data_; }
 
     [[nodiscard]] constexpr std::basic_string_view<CharT> view() const noexcept {
         return std::basic_string_view<CharT>(cbegin(), cend());
     }
-    // 隐式转换：fixed_string 可以直接传给任何要 string_view 的地方
+    // Implicit conversion: a fixed_string can be passed anywhere a string_view is expected.
     constexpr operator std::basic_string_view<CharT>() const noexcept { return view(); }
 
-    // 子串：起点与长度都是模板参数，省略 Count 时一直取到末尾（P3094 之外的扩展）。
-    // 结果先写进一个多留一位 '\0' 的局部数组，再用数组构造返回：既避开把「刚好长度的数组」
-    // 的 one-past 指针交给迭代器构造（clang 常量求值器不接受），也让数组自己负责结尾的 '\0'。
+    // Substring: both the offset and the length are template parameters; omitting Count
+    // takes the rest of the string (an extension over P3094).
     template <size_type Pos = 0, size_type Count = N - Pos>
-    FXSTR_NODISCARD("substr 返回的是新字符串，丢弃它就没有意义")
+    FXSTR_NODISCARD("substr returns a new string; ignoring the result is pointless")
     constexpr basic_fixed_string<CharT, Count> substr() const noexcept {
-        static_assert(Pos <= N, "substr 的起点超出字符串长度");
-        static_assert(Pos + Count <= N, "substr 的区间超出字符串长度");
-        CharT text[Count + 1]{};  // Count 个字符 + 结尾的 '\0'
+        static_assert(Pos <= N, "substr offset is past the end of the string");
+        static_assert(Pos + Count <= N, "substr range extends past the end of the string");
+        CharT text[Count + 1]{};  // Count characters plus the trailing '\0'
         std::ranges::copy_n(data_ + Pos, static_cast<difference_type>(Count), text);
         return basic_fixed_string<CharT, Count>(text);
     }
 
-    // ---------- 拼接：结果长度在编译期算出 ----------
+    // ---------- Concatenation: the result size is computed at compile time ----------
     template <std::size_t N2>
-    FXSTR_NODISCARD("拼接结果是新字符串，忽略它就没有意义")
+    FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, N + N2>
     operator+(const basic_fixed_string& lhs, const basic_fixed_string<CharT, N2>& rhs) noexcept {
-        CharT text[N + N2 + 1]{};  // N + N2 个字符 + 结尾的 '\0'
+        CharT text[N + N2 + 1]{};  // N + N2 characters plus the trailing '\0'
         std::ranges::copy(lhs, text);
         std::ranges::copy(rhs, text + N);
         return basic_fixed_string<CharT, N + N2>(text);
     }
 
-    FXSTR_NODISCARD("拼接结果是新字符串，忽略它就没有意义")
+    FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, N + 1> operator+(const basic_fixed_string& lhs,
                                                                 CharT rhs) noexcept {
-        CharT text[N + 2]{};  // N + 1 个字符 + 结尾的 '\0'
+        CharT text[N + 2]{};  // N + 1 characters plus the trailing '\0'
         std::ranges::copy(lhs, text);
         text[N] = rhs;
         return basic_fixed_string<CharT, N + 1>(text);
     }
 
-    FXSTR_NODISCARD("拼接结果是新字符串，忽略它就没有意义")
+    FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, 1 + N>
     operator+(CharT lhs, const basic_fixed_string& rhs) noexcept {
-        CharT text[1 + N + 1]{};  // 1 + N 个字符 + 结尾的 '\0'
+        CharT text[1 + N + 1]{};  // 1 + N characters plus the trailing '\0'
         text[0] = lhs;
         std::ranges::copy(rhs, text + 1);
         return basic_fixed_string<CharT, 1 + N>(text);
     }
 
-    // fixed_string + 字面量：长度由字面量类型决定
+    // fixed_string + literal: the literal's extent determines the result size.
     template <std::size_t N2>
-    FXSTR_NODISCARD("拼接结果是新字符串，忽略它就没有意义")
+    FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, N + N2 - 1>
     operator+(const basic_fixed_string& lhs, const CharT (&rhs)[N2]) noexcept {
         detail::expects(rhs[N2 - 1] == CharT{});
-        CharT text[N + N2]{};  // N + N2 - 1 个字符 + 结尾的 '\0'
+        CharT text[N + N2]{};  // N + N2 - 1 characters plus the trailing '\0'
         std::ranges::copy(lhs, text);
         std::ranges::copy_n(rhs, static_cast<difference_type>(N2 - 1), text + N);
         return basic_fixed_string<CharT, N + N2 - 1>(text);
     }
 
-    // 字面量 + fixed_string
+    // literal + fixed_string
     template <std::size_t N1>
-    FXSTR_NODISCARD("拼接结果是新字符串，忽略它就没有意义")
+    FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, N1 + N - 1>
     operator+(const CharT (&lhs)[N1], const basic_fixed_string& rhs) noexcept {
         detail::expects(lhs[N1 - 1] == CharT{});
-        CharT text[N1 + N]{};  // N1 + N - 1 个字符 + 结尾的 '\0'
+        CharT text[N1 + N]{};  // N1 + N - 1 characters plus the trailing '\0'
         std::ranges::copy_n(lhs, static_cast<difference_type>(N1 - 1), text);
         std::ranges::copy(rhs, text + N1 - 1);
         return basic_fixed_string<CharT, N1 + N - 1>(text);
     }
 
-    // ---------- 比较 ----------
+    // ---------- Comparison ----------
     template <std::size_t N2>
     [[nodiscard]] friend constexpr bool
     operator==(const basic_fixed_string& lhs, const basic_fixed_string<CharT, N2>& rhs) noexcept {
@@ -277,14 +297,14 @@ public:
         return lhs.view() <=> std::basic_string_view<CharT>(rhs, N2 - 1);
     }
 
-    // ---------- 流输出 ----------
+    // ---------- Stream output ----------
     friend std::basic_ostream<CharT>& operator<<(std::basic_ostream<CharT>& os,
                                                  const basic_fixed_string& str) {
         return os << str.c_str();
     }
 };
 
-// ---------- 推导指引 ----------
+// ---------- Deduction guides ----------
 template <typename CharT, std::same_as<CharT>... Rest>
 basic_fixed_string(CharT, Rest...) -> basic_fixed_string<CharT, 1 + sizeof...(Rest)>;
 
@@ -296,13 +316,13 @@ template <typename CharT, std::size_t N>
 basic_fixed_string(std::from_range_t, std::array<CharT, N>) -> basic_fixed_string<CharT, N>;
 #endif
 
-// ---------- 特化算法 ----------
+// ---------- Specialized algorithms ----------
 template <typename CharT, std::size_t N>
 constexpr void swap(basic_fixed_string<CharT, N>& lhs, basic_fixed_string<CharT, N>& rhs) noexcept {
     lhs.swap(rhs);
 }
 
-// ---------- 常用别名 ----------
+// ---------- Common aliases ----------
 template <std::size_t N>
 using fixed_string = basic_fixed_string<char, N>;
 template <std::size_t N>
@@ -314,20 +334,21 @@ using fixed_u32string = basic_fixed_string<char32_t, N>;
 template <std::size_t N>
 using fixed_wstring = basic_fixed_string<wchar_t, N>;
 
-// ---------- 零开销的事实，编译期就能证明 ----------
+// ---------- Zero-overhead guarantees, proven at compile time ----------
 static_assert(std::is_standard_layout_v<fixed_string<12>>);
 static_assert(std::is_trivially_copyable_v<fixed_string<12>>,
-              "fixed_string 应当可以按位复制：能直接 memcpy、按值返回不产生额外开销");
-static_assert(sizeof(fixed_string<12>) == 13, "除了 12 个字符和结尾的 '\\0'，不应有任何额外开销");
+              "fixed_string should be trivially copyable: memcpy and by-value returns are free");
+static_assert(sizeof(fixed_string<12>) == 13,
+              "only the 12 characters and the trailing '\\0' should occupy storage");
 
 }  // namespace fxstr
 
-// ---------- hash 支持 ----------
+// ---------- std::hash support ----------
 template <typename CharT, std::size_t N>
 struct std::hash<fxstr::basic_fixed_string<CharT, N>> : std::hash<std::basic_string_view<CharT>> {};
 
-// ---------- 格式化支持 ----------
-#if defined(__cpp_lib_format)
+// ---------- std::formatter support ----------
+#if defined(FXSTR_HAS_FORMAT)
 template <typename CharT, std::size_t N>
 struct std::formatter<fxstr::basic_fixed_string<CharT, N>, CharT>
     : std::formatter<std::basic_string_view<CharT>, CharT> {
@@ -340,3 +361,4 @@ struct std::formatter<fxstr::basic_fixed_string<CharT, N>, CharT>
 #endif
 
 #undef FXSTR_NODISCARD
+#undef FXSTR_HAS_FORMAT

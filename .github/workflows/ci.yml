@@ -31,11 +31,20 @@ jobs:
         with:
           xmake-version: latest
 
-      - name: Configure
-        run: xmake f -y -m release --toolchain=${{ matrix.cxx == 'msvc' && 'msvc' || matrix.cxx }}
+      - name: Configure (checks C++20 support as well)
+        run: xmake f -y -m release --toolchain=${{ matrix.cxx }}
 
-      - name: Build
-        run: xmake build -y fixed_string_demo fixed_string_test example_01_compile_time example_02_runtime example_03_interop
+      - name: Build library, demo, tests and examples
+        run: >
+          xmake build -y fixed_string_demo fixed_string_test
+          example_01_compile_time example_02_runtime example_03_interop
+
+      - name: Run demo and examples
+        run: |
+          xmake run fixed_string_demo
+          xmake run example_01_compile_time
+          xmake run example_02_runtime
+          xmake run example_03_interop
 
       - name: Test
         run: xmake test -y

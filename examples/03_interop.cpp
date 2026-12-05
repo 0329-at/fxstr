@@ -2,7 +2,8 @@
 // Copyright (c) 2026 0329-at
 //
 /// @file 03_interop.cpp
-/// @brief 与标准库互操作：std::string / std::string_view / ranges 算法 / 迭代器。
+/// @brief Interoperability with the standard library: std::string, std::string_view,
+///        <ranges> algorithms and iterators.
 
 #include <fixed_string.hpp>
 
@@ -15,21 +16,21 @@
 int main() {
     constexpr fxstr::fixed_string greeting = "hello, world";
 
-    // 1) 转成 std::string_view 与 std::string。
+    // 1) Converting to std::string_view and std::string.
     std::string_view view = greeting;
     std::string owned(view);
 
-    // 2) 定长字符串是 range，可以直接喂给 <ranges> 算法。
+    // 2) A fixed_string is a range, so <ranges> algorithms accept it directly.
     const auto comma = std::ranges::find(greeting, ',');
     const auto prefix_end =
         static_cast<std::size_t>(std::ranges::distance(greeting.begin(), comma));
     std::cout << "first half: " << std::string_view(greeting.data(), prefix_end) << '\n';
 
-    // 3) 反向迭代器同样可用。
+    // 3) Reverse iterators work as well.
     std::string reversed(greeting.rbegin(), greeting.rend());
     std::cout << "reversed  : " << reversed << '\n';
 
-    // 4) std::string 再转回定长字符串（长度必须匹配）。
+    // 4) A std::string can be copied back into a fixed_string of matching size.
     constexpr std::size_t length = 5;
     if (owned.size() >= length) {
         const fxstr::fixed_string<length> head(owned.begin(), owned.begin() + length);

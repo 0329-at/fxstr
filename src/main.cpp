@@ -2,12 +2,13 @@
 // Copyright (c) 2026 0329-at
 //
 /// @file main.cpp
-/// @brief 示例：在编译期解析 IPv4 地址，并把结果原样打印出来。
+/// @brief Demo: parse an IPv4 address at compile time and print the result.
 #include <fixed_string.hpp>
 
 #include <cstddef>
 #include <format>
-#include <print>
+#include <iostream>
+#include <string_view>
 
 namespace {
 
@@ -36,7 +37,7 @@ consteval parsed_ipv4 parse_ipv4() {
             digits = 0;
             ++octets;
         } else if (is_digit(c)) {
-            // 前导零只允许单独出现（"0"），"01" 这种写法算非法。
+            // A leading zero is only valid on its own ("0"); "01" is rejected.
             if (digits == 0 && c == '0' && i + 1 < Address.size() && is_digit(Address[i + 1])) {
                 return {};
             }
@@ -73,10 +74,8 @@ static_assert(endpoint.size() == host.size() + 1 + port.size());
 }  // namespace
 
 int main() {
-    static constexpr auto endpoint_view = endpoint.view();
-
-    std::println("{} | {} 个字符 | host=0x{:08X}", endpoint, endpoint.size(),
-                 parse_ipv4<host>().value);
-    std::println("host={} port={} view={} ({} 字节)", host.view(), port.view(), endpoint_view,
-                 endpoint_view.size());
+    std::cout << std::format("{} | {} characters | host=0x{:08X}\n", endpoint, endpoint.size(),
+                             parse_ipv4<host>().value);
+    std::cout << std::format("host={} port={} view={} ({} bytes)\n", host.view(), port.view(),
+                             std::string_view(endpoint), endpoint.size());
 }

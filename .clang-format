@@ -3,44 +3,44 @@ BasedOnStyle: LLVM
 Language: Cpp
 Standard: Latest
 
-# ---------- 缩进与宽度 ----------
+# ---------- Indentation and width ----------
 IndentWidth: 4
-AccessModifierOffset: -4  # public/private 相对类体左移 4 格
+AccessModifierOffset: -4  # public/private shifted 4 columns left of the class body
 ContinuationIndentWidth: 4
 ColumnLimit: 100
 
-# ---------- 指针与引用对齐 ----------
-PointerAlignment: Left   # int* p：* 靠近类型
-ReferenceAlignment: Left # const T& r：& 靠近类型
+# ---------- Pointer and reference alignment ----------
+PointerAlignment: Left   # int* p: the * sticks to the type
+ReferenceAlignment: Left # const T& r: the & sticks to the type
 
-# ---------- 大括号 ----------
-# Attach = K&R 风格，函数与 namespace 的左花括号放在行尾
+# ---------- Braces ----------
+# Attach = K&R style: opening braces of functions and namespaces stay on the same line
 BreakBeforeBraces: Attach
 
-# ---------- 短语句与空行 ----------
+# ---------- Short statements and blank lines ----------
 AllowShortFunctionsOnASingleLine: All
 AllowShortLambdasOnASingleLine: All
-AllowShortIfStatementsOnASingleLine: Never # 单行 if 不好打断点，禁止
+AllowShortIfStatementsOnASingleLine: Never # single-line if is hard to breakpoint; disabled
 AllowShortLoopsOnASingleLine: false
 InsertBraces: false
 
-# ---------- include 排序 ----------
-# 自动排序但保留人为分组：新增头文件不会把整块 include 打乱
+# ---------- Include sorting ----------
+# Sort automatically but keep intentional groups: adding a header does not shuffle everything
 SortIncludes: CaseSensitive
 IncludeBlocks: Preserve
 
-# ---------- 现代 C++ 特性 ----------
-# 长模板参数列与 requires 子句换行更可读
+# ---------- Modern C++ ----------
+# Long template parameter lists and requires clauses wrap for readability
 AlwaysBreakTemplateDeclarations: Yes
 IndentRequiresClause: true
 RequiresClausePosition: OwnLine
 
-# ---------- 对齐（保守） ----------
-# 连续赋值/声明不对齐：一行改动不会引起大片无关 diff
+# ---------- Alignment (conservative) ----------
+# No alignment of consecutive assignments/declarations: one edit does not create noise
 AlignConsecutiveAssignments: false
 AlignConsecutiveDeclarations: false
 AlignConsecutiveMacros: false
 AlignOperands: AlignAfterOperator
 
-# ---------- 其他 ----------
-SpacesBeforeTrailingComments: 2 # 行尾注释前留 2 个空格
+# ---------- Other ----------
+SpacesBeforeTrailingComments: 2 # two spaces before a trailing comment
