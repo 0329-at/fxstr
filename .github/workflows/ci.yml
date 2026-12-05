@@ -31,7 +31,7 @@ jobs:
         with:
           xmake-version: latest
 
-      - name: Configure (checks C++20 support as well)
+      - name: Configure (runs the C++20 + alias-CTAD probe)
         run: xmake f -y -m release --toolchain=${{ matrix.cxx }}
 
       - name: Build library, self-test and examples
@@ -48,30 +48,41 @@ jobs:
       - name: Test
         run: xmake test -y
 
-  # Proof that the documented minimum compiler versions actually work: GCC 11 ships in
-  # Ubuntu 22.04, Clang 14 does as well. Neither has <format>, so only the header is
-  # compiled here (the self-test and examples use std::format and need a newer standard library).
-  minimum:
-    name: minimum / ${{ matrix.cxx }}
-    runs-on: ubuntu-22.04
-    strategy:
-      fail-fast: false
-      matrix:
-        cxx: [gcc, clang]
-
+  # Proof that the documented minimum compiler versions actually work. GCC 12 and Clang 19
+  # are the first releases with alias-template CTAD (P1814R0), which deduces the length in
+  # `fxstr::fixed_string name = "abc";`. Neither is the runner default, so they are installed
+  # explicitly. <format> may be missing in the standard library, so only the header is compiled.
+  minimum-gcc:
+    name: minimum / gcc 12
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup xmake
-        uses: xmake-io/github-action-setup-xmake@v1
-        with:
-          xmake-version: latest
+      - name: Install GCC 12
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-12 g++-12
 
-      - name: Configure (runs the C++20 probe)
-        run: xmake f -y -m release --toolchain=${{ matrix.cxx }}
+      - name: Compile the header (deduced sizes, no <format>)
+        run: g++-12 -std=c++20 -Iinclude -Wall -Wextra -Wpedantic -Werror ci/header-check.cpp -o header-check
 
-      - name: Compile the header without <format>
-        run: ${{ matrix.cxx }} -std=c++20 -Iinclude -Wall -Wextra -Wpedantic -Werror ci/header-check.cpp -o header-check
+      - name: Run the header check
+        run: ./header-check
+
+  minimum-clang:
+    name: minimum / clang 19
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Clang 19
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 19
+
+      - name: Compile the header (deduced sizes)
+        run: clang++-19 -std=c++20 -Iinclude -Wall -Wextra -Wpedantic -Werror ci/header-check.cpp -o header-check
 
       - name: Run the header check
         run: ./header-check
@@ -167,6 +178,6 @@ jobs:
       - name: Build a consumer with pkg-config
         run: |
           export PKG_CONFIG_PATH="$PWD/install/lib/pkgconfig"
-          test "$(pkg-config --modversion fxstr)" = "1.2.0"
+          test "$(pkg-config --modversion fxstr)" = "1.3.0"
           g++ -std=c++20 $(pkg-config --cflags fxstr) ci/cmake-consumer/main.cpp -o pkg-consumer
           ./pkg-consumer

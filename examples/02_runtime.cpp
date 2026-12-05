@@ -2,53 +2,40 @@
 // Copyright (c) 2026 0329-at
 //
 /// @file 02_runtime.cpp
-/// @brief Runtime usage: fixed_string as an unordered_map key, built from a runtime
-///        std::string_view or from a compile-time literal.
-///
-/// Literal construction is consteval (P3094R6), so a literal produces a compile-time
-/// value; runtime objects are copies of such values or are built from iterators.
+/// @brief Runtime usage: values built from std::string_view, the searching helpers and
+///        fixed_string as an unordered_map key.
 
 #include <fixed_string.hpp>
 
-#include <cstddef>
 #include <format>
 #include <iostream>
-#include <optional>
 #include <string_view>
 #include <unordered_map>
 
-namespace {
-
-/// Copy a runtime string_view into a fixed-size string.
-/// The size is fixed at compile time, so a mismatch is reported to the caller.
-template <std::size_t N>
-std::optional<fxstr::fixed_string<N>> to_fixed(std::string_view text) {
-    if (text.size() != N) {
-        return std::nullopt;
-    }
-    return fxstr::fixed_string<N>(text.begin(), text.end());
-}
-
-}  // namespace
-
 int main() {
-    constexpr std::string_view input = "GET";
-    if (const auto method = to_fixed<3>(input)) {
-        std::cout << std::format("{:<8}|{:>8}\n", *method, "method");
-    }
+    constexpr std::string_view request = "GET /index.html HTTP/1.1";
 
-    // Compile-time literals are declared constexpr; at runtime they behave like values.
-    constexpr fxstr::fixed_string<4> get = "GET ";
-    constexpr fxstr::fixed_string<4> post = "POST";
+    // to_fixed<N>() copies a runtime string_view. The length must match N, so the caller
+    // slices the view to the exact size instead of relying on silent truncation.
+    const auto method = fxstr::to_fixed<3>(request.substr(0, 3));
+    const auto version = fxstr::to_fixed<8>(request.substr(request.size() - 8));
 
-    std::unordered_map<fxstr::fixed_string<4>, int> counters;
-    counters[get] = 0;
-    ++counters[post];
+    std::cout << std::format("method  = {:<6} ({})\n", method, method.size());
+    std::cout << std::format("version = {:<6} ({})\n", version, version.size());
 
-    // The conversion to std::string_view is implicit.
-    std::string_view view = post;
-    std::cout << "view = " << view << '\n';
+    // The searching helpers mirror std::string_view and stay constexpr.
+    constexpr fxstr::fixed_string path = "/index.html";
+    static_assert(path.starts_with('/'));
+    static_assert(path.ends_with(".html"));
+    static_assert(path.find('.') == 6);
+    static_assert(path.rfind('.') == 6);
+    static_assert(path.contains("index"));
 
-    const auto too_long = to_fixed<2>("GET");
-    std::cout << "to_fixed<2>(\"GET\") = " << (too_long ? "ok" : "rejected") << '\n';
+    std::cout << "path    = " << path << '\n';
+    std::cout << "target  = " << request.substr(request.find(' ') + 1) << '\n';
+
+    // A runtime-built value works as a map key as well.
+    std::unordered_map<fxstr::fixed_string<3>, int> status;
+    status[method] = 200;
+    std::cout << std::format("status  = {}\n", status.at(method));
 }

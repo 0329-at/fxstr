@@ -3,19 +3,22 @@
 //
 // fixed_string.hpp -- a zero-dependency, header-only fixed-capacity string for C++20.
 //
-// The interface follows the P3094R6 proposal, with two deliberate differences:
-//   * substr<Pos, Count>() is provided as an extension;
-//   * from_range construction and the std::formatter specialization are guarded by
-//     feature-test macros, so the header also builds with C++20 compilers.
+// The interface follows the P3094R6 proposal. Extensions are marked in the class:
+//   * substr<Pos, Count>() and the searching helpers (starts_with, ends_with, contains,
+//     find, rfind, compare);
+//   * fxstr::hash, a constexpr FNV-1a hash next to the std::hash specialization;
+//   * to_fixed<N>(), a runtime factory for converting a string view.
+// from_range construction and the std::formatter specialization are guarded by feature-test
+// macros, so the header also builds with C++20 standard libraries that ship less than C++23.
 // Literal construction, comparison and concatenation are consteval, exactly as the
 // proposal specifies.
 #pragma once
 
 // Library version. Keep in sync with CMakeLists.txt and xmake.lua (checks live in the test).
 #define FXSTR_VERSION_MAJOR 1
-#define FXSTR_VERSION_MINOR 2
+#define FXSTR_VERSION_MINOR 3
 #define FXSTR_VERSION_PATCH 0
-#define FXSTR_VERSION "1.2.0"
+#define FXSTR_VERSION "1.3.0"
 
 #include <algorithm>
 #include <array>
@@ -255,6 +258,51 @@ public:
         return basic_fixed_string<CharT, Count>(text, text + Count);
     }
 
+    // ---------- Searching ----------
+    // These are extensions over P3094R6. Every one of them is a thin wrapper around the
+    // equivalent std::basic_string_view operation, so they are constexpr and npos has the
+    // same value as std::basic_string_view::npos.
+    static constexpr size_type npos = static_cast<size_type>(-1);
+
+    [[nodiscard]] constexpr bool starts_with(std::basic_string_view<CharT> prefix) const noexcept {
+        return view().starts_with(prefix);
+    }
+    [[nodiscard]] constexpr bool starts_with(CharT ch) const noexcept {
+        return view().starts_with(ch);
+    }
+
+    [[nodiscard]] constexpr bool ends_with(std::basic_string_view<CharT> suffix) const noexcept {
+        return view().ends_with(suffix);
+    }
+    [[nodiscard]] constexpr bool ends_with(CharT ch) const noexcept { return view().ends_with(ch); }
+
+    [[nodiscard]] constexpr bool contains(std::basic_string_view<CharT> needle) const noexcept {
+        return view().find(needle) != npos;
+    }
+    [[nodiscard]] constexpr bool contains(CharT ch) const noexcept {
+        return view().find(ch) != npos;
+    }
+
+    [[nodiscard]] constexpr size_type find(std::basic_string_view<CharT> needle,
+                                           size_type pos = 0) const noexcept {
+        return view().find(needle, pos);
+    }
+    [[nodiscard]] constexpr size_type find(CharT ch, size_type pos = 0) const noexcept {
+        return view().find(ch, pos);
+    }
+
+    [[nodiscard]] constexpr size_type rfind(std::basic_string_view<CharT> needle,
+                                            size_type pos = npos) const noexcept {
+        return view().rfind(needle, pos);
+    }
+    [[nodiscard]] constexpr size_type rfind(CharT ch, size_type pos = npos) const noexcept {
+        return view().rfind(ch, pos);
+    }
+
+    [[nodiscard]] constexpr int compare(std::basic_string_view<CharT> other) const noexcept {
+        return view().compare(other);
+    }
+
     // ---------- Concatenation: the result size is computed at compile time ----------
     template <std::size_t N2>
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
@@ -356,6 +404,61 @@ basic_fixed_string(std::from_range_t, std::array<CharT, N>) -> basic_fixed_strin
 template <typename CharT, std::size_t N>
 constexpr void swap(basic_fixed_string<CharT, N>& lhs, basic_fixed_string<CharT, N>& rhs) noexcept {
     lhs.swap(rhs);
+}
+
+// ---------- Compile-time hash ----------
+// std::hash<fixed_string> is delegated to std::hash<string_view>, so hashes stay
+// interchangeable with string_view keys. Standard-library hashes are usually not
+// constexpr, so a separate FNV-1a function object covers constant evaluation
+// (compile-time lookups, non-type template arguments).
+namespace detail {
+
+inline constexpr std::size_t fnv1a_basis = sizeof(std::size_t) == 8
+                                             ? static_cast<std::size_t>(14695981039346656037ULL)
+                                             : static_cast<std::size_t>(2166136261U);
+inline constexpr std::size_t fnv1a_prime = sizeof(std::size_t) == 8
+                                             ? static_cast<std::size_t>(1099511628211ULL)
+                                             : static_cast<std::size_t>(16777619U);
+
+template <typename CharT>
+[[nodiscard]] constexpr std::size_t fnv1a(std::basic_string_view<CharT> text) noexcept {
+    std::size_t result = fnv1a_basis;
+    for (CharT ch : text) {
+        result ^= static_cast<std::size_t>(ch);
+        result *= fnv1a_prime;
+    }
+    return result;
+}
+
+}  // namespace detail
+
+struct hash {
+    template <typename CharT, std::size_t N>
+    [[nodiscard]] constexpr std::size_t
+    operator()(const basic_fixed_string<CharT, N>& str) const noexcept {
+        return detail::fnv1a(str.view());
+    }
+    template <typename CharT, std::size_t N>
+    [[nodiscard]] constexpr std::size_t operator()(const CharT (&text)[N]) const noexcept {
+        return detail::fnv1a(std::basic_string_view<CharT>(text, N - 1));
+    }
+};
+
+// ---------- Runtime factory ----------
+// Builds fixed_string<N> from a string_view. The size must match exactly; truncation is
+// not implied, because a silently shortened value is rarely what the caller wants.
+template <std::size_t N, typename CharT = char>
+[[nodiscard]] constexpr basic_fixed_string<CharT, N> to_fixed(std::basic_string_view<CharT> text) {
+    detail::expects(text.size() == N);
+    return basic_fixed_string<CharT, N>(text.begin(), text.end());
+}
+
+// Literal overload: deduction from a character array does not go through the
+// string_view conversion, so the array form is spelled out separately.
+template <std::size_t N, typename CharT, std::size_t M>
+[[nodiscard]] constexpr basic_fixed_string<CharT, N> to_fixed(const CharT (&text)[M]) {
+    static_assert(M == N + 1, "the literal must contain exactly N characters");
+    return basic_fixed_string<CharT, N>(text, text + N);
 }
 
 // ---------- Common aliases ----------

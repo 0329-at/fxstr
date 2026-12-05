@@ -14,7 +14,8 @@
 #include <string_view>
 
 int main() {
-    constexpr fxstr::fixed_string greeting = "hello, world";
+    // The length is deduced from the literal (alias template CTAD).
+    const fxstr::fixed_string greeting = "hello, world";
 
     // 1) Converting to std::string_view and std::string.
     std::string_view view = greeting;
@@ -32,9 +33,9 @@ int main() {
 
     // 4) A std::string can be copied back into a fixed_string of matching size.
     constexpr std::size_t length = 5;
-    if (owned.size() >= length) {
-        const fxstr::fixed_string<length> head(owned.begin(), owned.begin() + length);
-        if (head.view() == "hello") {
+    if (owned.starts_with("hello")) {
+        const auto head = fxstr::to_fixed<length>(std::string_view(owned).substr(0, length));
+        if (head.starts_with("hel")) {
             std::cout << "head      : " << head << " (matched)\n";
         }
     }

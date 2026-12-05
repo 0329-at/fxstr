@@ -24,9 +24,9 @@ using fxstr::fixed_string;
 
 // The version macros in the header must match the project version.
 static_assert(FXSTR_VERSION_MAJOR == 1);
-static_assert(FXSTR_VERSION_MINOR == 2);
+static_assert(FXSTR_VERSION_MINOR == 3);
 static_assert(FXSTR_VERSION_PATCH == 0);
-static_assert(fxstr::version == "1.2.0");
+static_assert(fxstr::version == "1.3.0");
 
 // A check that does not depend on NDEBUG.
 void check(bool condition, const char* what) {
@@ -67,6 +67,12 @@ static_assert(from_iterators == "xyz");
 constexpr fxstr::fixed_wstring wide = L"hi";
 static_assert(wide.size == 2);
 
+// Alias template CTAD (P1814R0): the length is deduced from the initializer, without an
+// explicit <N>. This is why the library requires GCC 12 / Clang 19 / MSVC 19.27.
+constexpr fxstr::fixed_string generated = "generated";
+static_assert(generated.size == 9);
+static_assert(generated == "generated");
+
 // ---------- Element access ----------
 static_assert(from_literal[0] == 'h');
 static_assert(from_literal.front() == 'h');
@@ -104,6 +110,29 @@ static_assert(from_literal.substr<1, 3>() == "ell");
 static_assert(from_literal.substr<2>() == "llo");
 static_assert(from_literal.substr<5>().empty);
 
+// ---------- Searching (extensions over P3094) ----------
+static_assert(from_literal.starts_with("he"));
+static_assert(from_literal.starts_with('h'));
+static_assert(from_literal.ends_with("lo"));
+static_assert(from_literal.ends_with('o'));
+static_assert(from_literal.contains("ell"));
+static_assert(from_literal.contains('l'));
+static_assert(from_literal.find("l") == 2);
+static_assert(from_literal.find('o', 3) == 4);
+static_assert(from_literal.rfind("l") == 3);
+static_assert(from_literal.rfind('l') == 3);
+static_assert(from_literal.find("zz") == fxstr::fixed_string<5>::npos);
+static_assert(from_literal.compare("hello") == 0);
+static_assert(from_literal.compare("hellp") < 0);
+
+// ---------- Compile-time hash (extension) ----------
+static_assert(fxstr::hash{}(from_literal) == fxstr::hash{}("hello"));
+static_assert(fxstr::hash{}(from_literal) == fxstr::hash{}(fixed_string<5>{"hello"}));
+static_assert(fxstr::hash{}("") == fxstr::hash{}(fixed_string<0>{""}));
+
+// ---------- Runtime factory (extension) ----------
+static_assert(fxstr::to_fixed<5>("hello") == from_literal);
+
 // ---------- Implicit conversion ----------
 static_assert(std::string_view(from_literal) == "hello");
 
@@ -136,6 +165,11 @@ int main() {
     check(threw, "at(5) should throw std::out_of_range");
 #endif
     check(lhs.at(0) == 'h' && lhs.at(4) == 'o', "at() with valid indices");
+
+    // to_fixed() accepts a runtime string_view; the size must match exactly.
+    const std::string_view runtime_text = "world";
+    const auto runtime_fixed = fxstr::to_fixed<5>(runtime_text);
+    check(runtime_fixed.view() == "world", "to_fixed from string_view");
 
     // libstdc++'s std::hash<string_view>::operator() is not constexpr, so compare at runtime.
     check(std::hash<fixed_string<5>>{}(lhs) == std::hash<std::string_view>{}("hello"), "std::hash");

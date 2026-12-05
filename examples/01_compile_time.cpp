@@ -39,20 +39,20 @@ struct subcommand {
 static_assert(subcommand<"build">::name == "build");
 
 int main() {
-    // 1) Nothing to spell out: the size is deduced.
+    // 1) Nothing to spell out: the size is deduced from the initializer.
     constexpr fxstr::fixed_string tool = "fxstr";
     static_assert(tool.size() == 5);
 
     // 2) The result size of a concatenation is deduced as well.
-    constexpr auto banner = tool + " v1.2";
+    constexpr auto banner = tool + " v1.3";
     static_assert(banner.size() == 10);
-    static_assert(banner == "fxstr v1.2");
+    static_assert(banner == "fxstr v1.3");
 
     // 3) Substrings are computed at compile time too.
     constexpr auto version = banner.substr<6, 4>();
-    static_assert(version == "v1.2");
+    static_assert(version == "v1.3");
 
-    // 4) Printable through std::format (the formatter specialization is built in).
+    // 4) Sized literals inside the type: the command name is checked while compiling.
     std::cout << std::format("banner  = {}\n", banner);
     std::cout << std::format("version = {}\n", version);
     std::cout << std::format("build   -> exit code {}\n", exit_code<"build">());

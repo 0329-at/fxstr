@@ -1,7 +1,6 @@
 -- fxstr: a zero-dependency, header-only fixed-capacity string for C++20.
 set_project("fxstr")
-set_version("1.2.0")
-set_xmakever("2.9.0")
+set_version("1.3.0")
 
 add_rules("mode.debug", "mode.release")
 
@@ -11,14 +10,32 @@ add_rules("plugin.compile_commands.autoupdate")
 set_warnings("all", "everything")
 set_languages("c++20")
 
--- The library only requires a C++20 compiler. The probe below fails the configure
--- step with a readable message when concepts, ranges or three-way comparison are
--- missing. <format> is optional and is not part of the check.
+-- The library requires C++20 plus alias-template CTAD (P1814R0), which is what lets
+-- `fxstr::fixed_string name = "abc";` deduce the length. The probe below fails the
+-- configure step with a readable message when either is missing.
 local cxx20_probe = [[
 #include <compare>
 #include <concepts>
+#include <cstddef>
 #include <ranges>
 #include <string_view>
+
+template <typename CharT, std::size_t N>
+struct probe_string {
+    CharT data[N + 1]{};
+
+    constexpr probe_string(const CharT (&text)[N + 1]) {
+        for (std::size_t i = 0; i < N; ++i) {
+            data[i] = text[i];
+        }
+    }
+};
+
+template <typename CharT, std::size_t N>
+probe_string(const CharT (&)[N]) -> probe_string<CharT, N - 1>;
+
+template <std::size_t N>
+using probe_alias = probe_string<char, N>;
 
 template <std::integral T>
 constexpr T identity(T value) { return value; }
@@ -30,6 +47,8 @@ int main() {
 #else
     static_assert(__cplusplus >= 202002L);
 #endif
+    constexpr probe_alias text = "abc";  // alias-template CTAD (P1814R0)
+    static_assert(text.data[0] == 'a');
     return identity(0);
 }
 ]]
@@ -43,7 +62,7 @@ target("fxstr")
     add_installfiles("LICENSE", "COPYRIGHT", { prefixdir = "share/fxstr" })
     on_config(function (target)
         assert(target:check_cxxsnippets(cxx20_probe),
-               "fxstr requires C++20 or newer (concepts, ranges, three-way comparison)")
+               "fxstr requires C++20 with alias-template CTAD (GCC 12+, Clang 19+, MSVC 19.27+)")
     end)
 
 -- Self-test and examples are opt-in, so a bare `xmake` builds only the library target.
