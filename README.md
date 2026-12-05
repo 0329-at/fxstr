@@ -34,7 +34,7 @@ consteval bool is_valid_ipv4() {
     return dots == 3 && digits > 0 && octet <= 255;
 }
 
-constexpr fxstr::fixed_string dns = "10.0.0.1";   // fxstr::fixed_string<9>: size deduced
+constexpr fxstr::fixed_string dns = "10.0.0.1";   // fxstr::fixed_string<8>: size deduced
 static_assert(is_valid_ipv4<dns>());
 static_assert(!is_valid_ipv4<"192.168.1.256">());
 ```
@@ -109,7 +109,7 @@ int main() {
     // 1. The size is deduced from the literal.
     constexpr fxstr::fixed_string protocol = "HTTP";
 
-    // 2. Concatenation keeps the size in the type: fixed_string<12>.
+    // 2. Concatenation keeps the size in the type: fixed_string<11>.
     constexpr auto header = protocol + "/1.1 " + "OK";
     static_assert(header == "HTTP/1.1 OK");
 

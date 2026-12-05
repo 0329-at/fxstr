@@ -48,3 +48,23 @@ jobs:
 
       - name: Test
         run: xmake test -y
+
+  cmake:
+    name: cmake
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DFXSTR_BUILD_EXAMPLES=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run demo and examples
+        run: |
+          ./build/fxstr_demo
+          ./build/example_01_compile_time
+          ./build/example_02_runtime
+          ./build/example_03_interop
