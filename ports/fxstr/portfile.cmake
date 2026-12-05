@@ -1,9 +1,9 @@
-# Pinned to the v1.4.0 release commit; bump REF/SHA512 together when releasing.
+# Pinned to the v1.5.0 release commit; bump REF/SHA512 together when releasing.
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO 0329-at/fxstr
-    REF ce640ecbbbb8ceb03528a24a84d54aec3b3bd7d9
-    SHA512 2ad2cde9981c815e659e71b055aaa52723e07dc45d1a6896fcac2a89256723efdd1dd899d04db5760e10de7e8fe2a9d8a2ef1872a9cd8c59bb0b000783b165f4
+    REF f61874f1e5849fef18b344f0f5fb7ef844c470a9
+    SHA512 9d2cdaee49f53209fca62a829fd9f81292ad2d0611c91cb55f9b9f8219bd5999c3dffb87868d3e30ad77e63024f8a8eb13a0e5f2f6b1c9acf87426b6d69e78b1
     HEAD_REF main
 )
 
