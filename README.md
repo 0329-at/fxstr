@@ -120,7 +120,7 @@ include(FetchContent)
 FetchContent_Declare(
     fxstr
     GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG        v1.5.0)
+    GIT_TAG        v1.0.0)
 
 FetchContent_MakeAvailable(fxstr)
 
@@ -135,7 +135,7 @@ cmake --install build
 ```
 
 ```cmake
-find_package(fxstr 1.5 CONFIG REQUIRED)
+find_package(fxstr 1.0 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE fxstr::fxstr)
 ```
 
@@ -238,8 +238,8 @@ A precondition violation is a compile error during constant evaluation and termi
 runtime. Version information is available as macros and as a `std::string_view`:
 
 ```cpp
-static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 5);
-std::cout << fxstr::version;   // "1.5.0"
+static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 0);
+std::cout << fxstr::version;   // "1.0.0"
 ```
 
 ## API

@@ -13,9 +13,9 @@
 
 // Library version. Keep in sync with CMakeLists.txt and xmake.lua (checks live in the test).
 #define FXSTR_VERSION_MAJOR 1
-#define FXSTR_VERSION_MINOR 5
+#define FXSTR_VERSION_MINOR 0
 #define FXSTR_VERSION_PATCH 0
-#define FXSTR_VERSION "1.5.0"
+#define FXSTR_VERSION "1.0.0"
 
 #include <algorithm>
 #include <array>

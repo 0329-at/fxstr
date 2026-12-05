@@ -44,13 +44,13 @@ int main() {
     static_assert(tool.size() == 5);
 
     // 2) The result size of a concatenation is deduced as well.
-    constexpr auto banner = tool + " v1.5";
+    constexpr auto banner = tool + " v1.0";
     static_assert(banner.size() == 10);
-    static_assert(banner == "fxstr v1.5");
+    static_assert(banner == "fxstr v1.0");
 
     // 3) Substrings are computed at compile time too.
     constexpr auto version = banner.substr<6, 4>();
-    static_assert(version == "v1.5");
+    static_assert(version == "v1.0");
 
     // 4) Sized literals inside the type: the command name is checked while compiling.
     std::cout << std::format("banner  = {}\n", banner);

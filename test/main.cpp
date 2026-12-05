@@ -24,9 +24,9 @@ using fxstr::fixed_string;
 
 // The version macros in the header must match the project version.
 static_assert(FXSTR_VERSION_MAJOR == 1);
-static_assert(FXSTR_VERSION_MINOR == 5);
+static_assert(FXSTR_VERSION_MINOR == 0);
 static_assert(FXSTR_VERSION_PATCH == 0);
-static_assert(fxstr::version == "1.5.0");
+static_assert(fxstr::version == "1.0.0");
 
 // A check that does not depend on NDEBUG.
 void check(bool condition, const char* what) {

@@ -1,6 +1,6 @@
 -- fxstr: a zero-dependency, header-only fixed-capacity string for C++20.
 set_project("fxstr")
-set_version("1.5.0")
+set_version("1.0.0")
 
 add_rules("mode.debug", "mode.release")
 
