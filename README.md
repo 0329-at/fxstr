@@ -7,15 +7,16 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-`fxstr` is a header-only, dependency-free fixed-capacity string for C++20. The length is
-part of the type (`fxstr::fixed_string<8>`), so instances can be used as non-type template
-parameters and string operations are available in constant expressions. The interface
-implements [P3094R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3094r6.html)
+`fxstr` is a single-header C++20 library that builds against the standard library alone. The
+capacity is part of the type (`fxstr::fixed_string<4>` holds four characters), which is what
+lets a string be passed as a non-type template parameter and keeps construction,
+comparison, concatenation and `substr` usable in constant expressions. The interface follows
+[P3094R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3094r6.html)
 (`std::basic_fixed_string`).
 
-The header uses the standard library only. An object stores `N` characters plus a trailing
-`'\0'`, is standard layout and trivially copyable, allocates nothing, does not require
-exceptions, and remains a structural type.
+Storage is one `CharT data_[N + 1]` array: the characters plus a terminating `'\0'`. The class
+is a thin wrapper around it, so it stays standard-layout, trivially copyable and structural,
+copies without allocating, and works with exceptions disabled.
 
 ```cpp
 #include <fixed_string.hpp>
@@ -57,8 +58,9 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 
 ## Requirements
 
-The size of the initializer is deduced through alias-template class argument deduction
-(P1814R0), which is why these versions are the minimum:
+The length is deduced from the initializer (`fxstr::fixed_string s = "abc";`), which needs
+class template argument deduction for alias templates (P1814R0). The first versions that
+implement it are the minimum:
 
 | Compiler | Minimum version | Notes |
 | --- | --- | --- |
@@ -115,7 +117,7 @@ include(FetchContent)
 FetchContent_Declare(
     fxstr
     GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG        v1.3.0)
+    GIT_TAG        v1.4.0)
 
 FetchContent_MakeAvailable(fxstr)
 
@@ -130,7 +132,7 @@ cmake --install build
 ```
 
 ```cmake
-find_package(fxstr 1.3 CONFIG REQUIRED)
+find_package(fxstr 1.4 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE fxstr::fxstr)
 ```
 
@@ -231,33 +233,35 @@ A precondition violation is a compile error during constant evaluation and termi
 runtime. Version information is available as macros and as a `std::string_view`:
 
 ```cpp
-static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 3);
-std::cout << fxstr::version;   // "1.3.0"
+static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 4);
+std::cout << fxstr::version;   // "1.4.0"
 ```
 
 ## API
 
-| Category | Members |
+| Group | Members |
 | --- | --- |
-| Types | `basic_fixed_string<CharT, N>`, `fixed_string<N>`, `fixed_u8string`, `fixed_u16string`, `fixed_u32string`, `fixed_wstring` |
-| Construction | character pack (`'a', 'b', 'c'`), string literal (`consteval`), iterator range, range (`std::from_range`), copy |
-| Factories | `to_fixed<N>(string_view)` and `to_fixed<N>("literal")` |
-| Capacity | `size()`, `length()`, `max_size()`, `empty()`; also usable as values, e.g. `decltype(s)::size` |
+| Types | `basic_fixed_string<CharT, N>`, and the aliases `fixed_string<N>`, `fixed_u8string<N>`, `fixed_u16string<N>`, `fixed_u32string<N>`, `fixed_wstring<N>` |
+| Construction | string literal (`consteval`), one character per argument (`'a', 'b', 'c'`), iterator pair, `std::from_range`, copy |
+| Factory | `to_fixed<N>(string_view)`, `to_fixed<N>("literal")` |
+| Size | `size()`, `length()`, `max_size()`, `empty()`; the same values are available as `decltype(s)::size` |
 | Element access | `operator[]`, `at()`, `front()`, `back()` |
-| Iteration | `begin()`, `end()`, `cbegin()`, `cend()`, `rbegin()`, `rend()`, `crbegin()`, `crend()` |
-| Conversion | `c_str()`, `data()`, `view()`, implicit `operator std::string_view()` |
-| Substrings | `substr<Pos, Count = N - Pos>()` |
+| Iterators | `begin()`, `end()`, `cbegin()`, `cend()`, `rbegin()`, `rend()`, `crbegin()`, `crend()` |
+| Conversion | `c_str()`, `data()`, `view()`, implicit conversion to `std::string_view` |
+| Substring | `substr<Pos, Count = N - Pos>()` |
 | Searching | `starts_with`, `ends_with`, `contains`, `find`, `rfind`, `compare`, `npos` |
 | Concatenation | `fixed + fixed`, `fixed + char`, `char + fixed`, `fixed + literal`, `literal + fixed` |
-| Comparison | `==`, `!=`, `<`, `<=`, `>`, `>=`, `<=>` against `fixed_string` and string literals |
+| Comparison | `==`, `!=`, `<`, `<=`, `>`, `>=`, `<=>`, against another `fixed_string` or a string literal |
 | Streams | `operator<<` |
-| Hashing | `std::hash<basic_fixed_string<...>>` (interchangeable with `string_view`), `fxstr::hash` (constexpr FNV-1a) |
-| Formatting | `std::formatter<basic_fixed_string<...>>` when `<format>` is available |
+| Hashing | `std::hash` specialization, producing the same value as `std::hash<std::string_view>` |
+| Formatting | `std::formatter` specialization when `<format>` is available |
 
-`to_fixed`, the searching helpers and `fxstr::hash` are extensions over P3094R6; the rest
-follows the proposal.
+`to_fixed` and the searching helpers are extensions; the rest is the interface from the
+proposal.
 
 ### Compile-time properties
+
+The length is part of the type, so these hold without running anything:
 
 ```cpp
 constexpr fxstr::fixed_string s = "abc";
@@ -271,7 +275,9 @@ static_assert(std::is_trivially_copyable_v<decltype(s)>);
 static_assert(sizeof(s) == 4);         // 3 characters plus the trailing '\0'
 ```
 
-### Searching and hashing
+### Searching
+
+The helpers mirror `std::string_view` and report `npos` when nothing matches:
 
 ```cpp
 constexpr fxstr::fixed_string path = "/index.html";
@@ -282,9 +288,6 @@ static_assert(path.contains("index"));
 static_assert(path.find('.') == 6);
 static_assert(path.rfind('.') == 6);
 static_assert(path.find("data") == fxstr::fixed_string<11>::npos);
-
-// std::hash is interchangeable with string_view; fxstr::hash works in constant expressions.
-static_assert(fxstr::hash{}(path) == fxstr::hash{}("/index.html"));
 ```
 
 ### Non-type template parameters
@@ -329,7 +332,6 @@ cmake --build build
 | Literal construction, comparison, concatenation | `consteval` | `consteval` |
 | Substrings | `substr<Pos, Count>()` provided | not provided |
 | Searching | `starts_with`, `ends_with`, `contains`, `find`, `rfind`, `compare`, `npos` | not provided |
-| Constexpr hash | `fxstr::hash` provided | not provided |
 | Runtime factory | `to_fixed<N>()` provided | not provided |
 | `<format>` support | guarded by a feature-test macro | always available |
 

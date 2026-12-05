@@ -4,6 +4,21 @@ All notable changes to fxstr are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-05
+
+### Removed
+
+- `fxstr::hash`, the constexpr FNV-1a helper. The `std::hash` specialization remains and
+  still produces the same value as `std::hash<std::string_view>`; the header now uses the
+  standard library only. Use `std::hash` with `std::unordered_map`/`std::unordered_set`, and
+  compare `view()` in constant expressions.
+
+### Changed
+
+- Both READMEs were revised: the storage and layout description now explains the
+  consequences instead of listing properties, the API table is grouped by use, and the
+  wording follows common project documentation practice.
+
 ## [1.3.0] - 2026-12-05
 
 ### Added

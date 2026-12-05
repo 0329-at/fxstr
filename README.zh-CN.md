@@ -7,14 +7,14 @@
 
 [English](README.md) | **简体中文**
 
-`fxstr` 是一个仅头文件、无依赖的 C++20 定长字符串库。长度是类型的一部分
-（`fxstr::fixed_string<8>`），因此实例可以直接作为非类型模板参数，字符串操作也能在常量
-表达式中完成。接口实现
+`fxstr` 是一个只依赖标准库的 C++20 单头文件库。长度是类型的一部分
+（`fxstr::fixed_string<4>` 就是 4 个字符），因此字符串可以直接作为非类型模板参数传递，
+构造、比较、拼接与 `substr` 也都能在常量表达式中完成。接口遵循
 [P3094R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3094r6.html)
 （`std::basic_fixed_string`）。
 
-头文件只使用标准库。对象存放 `N` 个字符和一个结尾 `'\0'`，是标准布局、可平凡复制的
-类型，不做堆分配，不要求异常支持，并且仍是结构化类型（可用于非类型模板参数）。
+内部就是一个 `CharT data_[N + 1]` 数组：字符加上结尾的 `'\0'`。类只是对这个数组的薄封装，
+所以它保持标准布局、可平凡复制、可作为结构化类型使用，值拷贝不分配内存，也能在关闭异常时编译。
 
 ```cpp
 #include <fixed_string.hpp>
@@ -56,7 +56,8 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 
 ## 环境要求
 
-初始化器中的长度依赖别名模板的类模板实参推导（P1814R0），因此最低版本为：
+长度从初始化器推导（`fxstr::fixed_string s = "abc";`），这依赖别名模板的类模板实参推导
+（P1814R0），因此最低版本为：
 
 | 编译器 | 最低版本 | 备注 |
 | --- | --- | --- |
@@ -111,7 +112,7 @@ include(FetchContent)
 FetchContent_Declare(
     fxstr
     GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG        v1.3.0)
+    GIT_TAG        v1.4.0)
 
 FetchContent_MakeAvailable(fxstr)
 
@@ -126,7 +127,7 @@ cmake --install build
 ```
 
 ```cmake
-find_package(fxstr 1.3 CONFIG REQUIRED)
+find_package(fxstr 1.4 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE fxstr::fxstr)
 ```
 
@@ -226,32 +227,34 @@ if (runtime_method.view() == "GET") { /* ... */ } // 改用 std::string_view 比
 `std::string_view`：
 
 ```cpp
-static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 3);
-std::cout << fxstr::version;   // "1.3.0"
+static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 4);
+std::cout << fxstr::version;   // "1.4.0"
 ```
 
 ## API
 
 | 类别 | 成员 |
 | --- | --- |
-| 类型 | `basic_fixed_string<CharT, N>`、`fixed_string<N>`、`fixed_u8string`、`fixed_u16string`、`fixed_u32string`、`fixed_wstring` |
-| 构造 | 字符包（`'a', 'b', 'c'`）、字符串字面量（`consteval`）、迭代器区间、范围（`std::from_range`）、拷贝 |
+| 类型 | `basic_fixed_string<CharT, N>`，以及别名 `fixed_string<N>`、`fixed_u8string<N>`、`fixed_u16string<N>`、`fixed_u32string<N>`、`fixed_wstring<N>` |
+| 构造 | 字符串字面量（`consteval`）、逐字符传入（`'a', 'b', 'c'`）、迭代器区间、`std::from_range`、拷贝 |
 | 工厂 | `to_fixed<N>(string_view)`、`to_fixed<N>("literal")` |
-| 容量 | `size()`、`length()`、`max_size()`、`empty()`；也可当值使用，如 `decltype(s)::size` |
+| 容量 | `size()`、`length()`、`max_size()`、`empty()`；同样的值也可作为 `decltype(s)::size` 使用 |
 | 元素访问 | `operator[]`、`at()`、`front()`、`back()` |
 | 迭代 | `begin()`、`end()`、`cbegin()`、`cend()`、`rbegin()`、`rend()`、`crbegin()`、`crend()` |
-| 转换 | `c_str()`、`data()`、`view()`、隐式 `operator std::string_view()` |
+| 转换 | `c_str()`、`data()`、`view()`、隐式转换为 `std::string_view` |
 | 子串 | `substr<Pos, Count = N - Pos>()` |
 | 查找 | `starts_with`、`ends_with`、`contains`、`find`、`rfind`、`compare`、`npos` |
 | 拼接 | `fixed + fixed`、`fixed + char`、`char + fixed`、`fixed + literal`、`literal + fixed` |
 | 比较 | `==`、`!=`、`<`、`<=`、`>`、`>=`、`<=>`，支持 `fixed_string` 之间以及与字面量比较 |
 | 流输出 | `operator<<` |
-| 哈希 | `std::hash<basic_fixed_string<...>>`（与 `string_view` 互通）、`fxstr::hash`（编译期 FNV-1a） |
-| 格式化 | 有 `<format>` 时的 `std::formatter<basic_fixed_string<...>>` |
+| 哈希 | `std::hash` 特化，结果与 `std::hash<std::string_view>` 相同 |
+| 格式化 | 有 `<format>` 时的 `std::formatter` 特化 |
 
-`to_fixed`、查找函数与 `fxstr::hash` 是对 P3094R6 的扩展，其余接口遵循提案。
+`to_fixed` 与查找函数是对 P3094R6 的扩展，其余接口遵循提案。
 
 ### 编译期属性
+
+长度是类型的一部分，所以下面这些都不需要运行期计算：
 
 ```cpp
 constexpr fxstr::fixed_string s = "abc";
@@ -265,7 +268,9 @@ static_assert(std::is_trivially_copyable_v<decltype(s)>);
 static_assert(sizeof(s) == 4);         // 3 个字符加结尾 '\0'
 ```
 
-### 查找与哈希
+### 查找
+
+查找接口对应 `std::string_view`，没有匹配时返回 `npos`：
 
 ```cpp
 constexpr fxstr::fixed_string path = "/index.html";
@@ -276,9 +281,6 @@ static_assert(path.contains("index"));
 static_assert(path.find('.') == 6);
 static_assert(path.rfind('.') == 6);
 static_assert(path.find("data") == fxstr::fixed_string<11>::npos);
-
-// std::hash 与 string_view 互通；fxstr::hash 可用于常量表达式。
-static_assert(fxstr::hash{}(path) == fxstr::hash{}("/index.html"));
 ```
 
 ### 作为非类型模板参数
@@ -323,7 +325,6 @@ cmake --build build
 | 字面量构造、比较、拼接 | `consteval` | `consteval` |
 | 子串 | 提供 `substr<Pos, Count>()` | 未提供 |
 | 查找 | 提供 `starts_with`、`ends_with`、`contains`、`find`、`rfind`、`compare`、`npos` | 未提供 |
-| 编译期哈希 | 提供 `fxstr::hash` | 未提供 |
 | 运行期工厂 | 提供 `to_fixed<N>()` | 未提供 |
 | `<format>` 支持 | 由特性宏守护 | 始终可用 |
 
