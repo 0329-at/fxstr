@@ -4,17 +4,32 @@ All notable changes to fxstr are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0] - 2026-12-05
+
+### Added
+
+- Searching helpers that mirror `std::string_view`: `starts_with`, `ends_with`, `contains`,
+  `find`, `rfind`, `compare` and `npos` (extensions over P3094R6).
+- `fxstr::hash`, a constexpr FNV-1a hash for constant evaluation, next to the existing
+  `std::hash` specialization, which stays interchangeable with `string_view`.
+- `fxstr::to_fixed<N>()`, a runtime factory accepting a `string_view` or a string literal.
+
+### Changed
+
+- Minimum compiler versions raised to GCC 12.1, Clang 19.1, MSVC 19.27 (VS 2019 16.7) and
+  Apple Clang 17.0 (Xcode 16.3), all of which implement alias-template CTAD (P1814R0).
+  Sizes of literals are therefore deduced everywhere (`fxstr::fixed_string s = "abc";`),
+  and the note about writing them explicitly is gone.
+- The configure-time probe in `xmake.lua` also verifies alias-template CTAD and reports
+  `fxstr requires C++20 with alias-template CTAD (GCC 12+, Clang 19+, MSVC 19.27+)`.
+- CI replaces the GCC 11 / Clang 14 job with dedicated GCC 12 and Clang 19 jobs.
+- Both READMEs were restructured and shortened: duplicated tables were merged into the
+  requirements section, and the compile-time semantics now live with the usage example.
 
 ### Removed
 
 - The separate demo executable (`src/main.cpp`); the compile-time IPv4 example is shown in
   the README and the self-test plus examples cover the same functionality.
-
-### Changed
-
-- README restructured and rewritten in both languages: consistent section order, stable
-  anchors, and a table of CI-verified configurations.
 
 ## [1.2.0] - 2026-12-05
 

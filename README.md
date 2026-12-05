@@ -11,7 +11,11 @@
 part of the type (`fxstr::fixed_string<8>`), so instances can be used as non-type template
 parameters and string operations are available in constant expressions. The interface
 implements [P3094R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3094r6.html)
-(`std::basic_fixed_string`) with one extension, `substr<Pos, Count>()`.
+(`std::basic_fixed_string`).
+
+The header uses the standard library only. An object stores `N` characters plus a trailing
+`'\0'`, is standard layout and trivially copyable, allocates nothing, does not require
+exceptions, and remains a structural type.
 
 ```cpp
 #include <fixed_string.hpp>
@@ -41,59 +45,43 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 
 ## Contents
 
-- [Characteristics](#characteristics)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
 - [Configuration](#configuration)
-- [Compile-time semantics](#compile-time-semantics)
 - [API](#api)
 - [Building from source](#building-from-source)
-- [Verified configurations](#verified-configurations)
 - [Differences from P3094R6](#differences-from-p3094r6)
 - [Project layout](#project-layout)
 - [License](#license)
 
-## Characteristics
-
-| Property | Value |
-| --- | --- |
-| Distribution | single header, `#include <fixed_string.hpp>` |
-| Dependencies | C++ standard library only |
-| Object layout | `N + 1` bytes with a trailing `'\0'`; standard layout and trivially copyable |
-| Heap allocation | none |
-| Exceptions | not required; `-fno-exceptions` is supported |
-| Interface | P3094R6 `std::basic_fixed_string` |
-
-
 ## Requirements
 
-The library is a single header and requires a C++20 compiler (concepts, ranges and
-three-way comparison). Minimum versions:
+The size of the initializer is deduced through alias-template class argument deduction
+(P1814R0), which is why these versions are the minimum:
 
 | Compiler | Minimum version | Notes |
 | --- | --- | --- |
-| GCC | 11.1 | `<format>` from GCC 13, optional |
-| Clang | 14.0 | `<format>` requires libc++ 17 or later |
-| MSVC | 19.30 (VS 2022 17.0) | build with `/std:c++20` |
-| Apple Clang | 15.0 | `<format>` depends on the Xcode SDK |
+| GCC | 12.1 | `<format>` from GCC 13, optional |
+| Clang | 19.1 | `<format>` requires libc++ 17 or later |
+| MSVC | 19.27 (VS 2019 16.7) | build with `/std:c++20` |
+| Apple Clang | 17.0 (Xcode 16.3) | `<format>` depends on the Xcode SDK |
 
 `<format>` and `std::from_range` are optional. The header detects them with feature-test
-macros and only the corresponding extras are unavailable on older standard libraries.
+macros, and only the corresponding extras are unavailable on older standard libraries.
 Exceptions are optional as well: the header compiles with `-fno-exceptions` (MSVC
 `/EHs-c-`), in which case `at()` terminates instead of throwing.
 
-Size deduction from the initializer (`fxstr::fixed_string s = "abc";`) relies on
-alias-template class argument deduction, which GCC 11 and Clang 14 do not implement. The
-header still compiles on those compilers; write the size explicitly instead:
-`fxstr::fixed_string<3> s = "abc";`.
-
-Building the tests and examples additionally requires [xmake](https://xmake.io) 2.9 or
-later. The configure step stops with a diagnostic when the compiler lacks C++20:
+Building the tests and examples requires [xmake](https://xmake.io) 2.9 or later. The
+configure step stops with a diagnostic when the compiler is too old:
 
 ```text
-error: fxstr requires C++20 or newer (concepts, ranges, three-way comparison)
+error: fxstr requires C++20 with alias-template CTAD (GCC 12+, Clang 19+, MSVC 19.27+)
 ```
+
+Continuous integration builds and runs the self-test on GCC, Clang (Linux and macOS) and
+MSVC, including the minimum compiler versions, a `-fno-exceptions` build and an
+ASan/UBSan build.
 
 ## Installation
 
@@ -127,7 +115,7 @@ include(FetchContent)
 FetchContent_Declare(
     fxstr
     GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG        v1.2.0)
+    GIT_TAG        v1.3.0)
 
 FetchContent_MakeAvailable(fxstr)
 
@@ -142,7 +130,7 @@ cmake --install build
 ```
 
 ```cmake
-find_package(fxstr 1.2 CONFIG REQUIRED)
+find_package(fxstr 1.3 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE fxstr::fxstr)
 ```
 
@@ -204,6 +192,20 @@ int main() {
 HTTP/1.1 OK | 11 | view=HTTP/1.1 OK | count=1
 ```
 
+Literal construction, comparison and concatenation are `consteval`, as specified by
+P3094R6, so they are always evaluated at compile time. Runtime code copies a compile-time
+constant, builds a string from an iterator range, or uses `fxstr::to_fixed<N>()`:
+
+```cpp
+constexpr fxstr::fixed_string method = "GET";    // constant expression
+fxstr::fixed_string<3> runtime_method = method;  // copy of a constant
+const auto key = fxstr::to_fixed<3>("GET");      // built at runtime
+
+// fxstr::fixed_string<3> bad = "GET";           // error: consteval call at runtime
+// runtime_method == "GET"                       // error: consteval comparison at runtime
+if (runtime_method.view() == "GET") { /* ... */ } // compare as std::string_view
+```
+
 ## Configuration
 
 No macro has to be defined. Available options:
@@ -229,23 +231,8 @@ A precondition violation is a compile error during constant evaluation and termi
 runtime. Version information is available as macros and as a `std::string_view`:
 
 ```cpp
-static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 2);
-std::cout << fxstr::version;   // "1.2.0"
-```
-
-## Compile-time semantics
-
-Literal construction, comparison and concatenation are `consteval`, as specified by
-P3094R6: they must be evaluated at compile time. Runtime code copies a compile-time
-constant or builds a string from an iterator range.
-
-```cpp
-constexpr fxstr::fixed_string method = "GET";    // constant expression
-fxstr::fixed_string<3> runtime_method = method;  // copy of a constant
-
-// fxstr::fixed_string<3> bad = "GET";           // error: consteval call at runtime
-// runtime_method == "GET"                       // error: consteval comparison at runtime
-if (runtime_method.view() == "GET") { /* ... */ } // compare as std::string_view
+static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 3);
+std::cout << fxstr::version;   // "1.3.0"
 ```
 
 ## API
@@ -254,16 +241,21 @@ if (runtime_method.view() == "GET") { /* ... */ } // compare as std::string_view
 | --- | --- |
 | Types | `basic_fixed_string<CharT, N>`, `fixed_string<N>`, `fixed_u8string`, `fixed_u16string`, `fixed_u32string`, `fixed_wstring` |
 | Construction | character pack (`'a', 'b', 'c'`), string literal (`consteval`), iterator range, range (`std::from_range`), copy |
+| Factories | `to_fixed<N>(string_view)` and `to_fixed<N>("literal")` |
 | Capacity | `size()`, `length()`, `max_size()`, `empty()`; also usable as values, e.g. `decltype(s)::size` |
 | Element access | `operator[]`, `at()`, `front()`, `back()` |
 | Iteration | `begin()`, `end()`, `cbegin()`, `cend()`, `rbegin()`, `rend()`, `crbegin()`, `crend()` |
 | Conversion | `c_str()`, `data()`, `view()`, implicit `operator std::string_view()` |
-| Substrings | `substr<Pos, Count = N - Pos>()` (extension) |
+| Substrings | `substr<Pos, Count = N - Pos>()` |
+| Searching | `starts_with`, `ends_with`, `contains`, `find`, `rfind`, `compare`, `npos` |
 | Concatenation | `fixed + fixed`, `fixed + char`, `char + fixed`, `fixed + literal`, `literal + fixed` |
 | Comparison | `==`, `!=`, `<`, `<=`, `>`, `>=`, `<=>` against `fixed_string` and string literals |
 | Streams | `operator<<` |
-| Hashing | `std::hash<basic_fixed_string<...>>` |
+| Hashing | `std::hash<basic_fixed_string<...>>` (interchangeable with `string_view`), `fxstr::hash` (constexpr FNV-1a) |
 | Formatting | `std::formatter<basic_fixed_string<...>>` when `<format>` is available |
+
+`to_fixed`, the searching helpers and `fxstr::hash` are extensions over P3094R6; the rest
+follows the proposal.
 
 ### Compile-time properties
 
@@ -279,6 +271,22 @@ static_assert(std::is_trivially_copyable_v<decltype(s)>);
 static_assert(sizeof(s) == 4);         // 3 characters plus the trailing '\0'
 ```
 
+### Searching and hashing
+
+```cpp
+constexpr fxstr::fixed_string path = "/index.html";
+
+static_assert(path.starts_with('/'));
+static_assert(path.ends_with(".html"));
+static_assert(path.contains("index"));
+static_assert(path.find('.') == 6);
+static_assert(path.rfind('.') == 6);
+static_assert(path.find("data") == fxstr::fixed_string<11>::npos);
+
+// std::hash is interchangeable with string_view; fxstr::hash works in constant expressions.
+static_assert(fxstr::hash{}(path) == fxstr::hash{}("/index.html"));
+```
+
 ### Non-type template parameters
 
 ```cpp
@@ -290,15 +298,6 @@ constexpr int parse() {
 }
 
 static_assert(parse<"start">() == 1);
-```
-
-### Runtime construction
-
-```cpp
-std::optional<fxstr::fixed_string<4>> to_fixed(std::string_view text) {
-    if (text.size() != 4) return std::nullopt;
-    return fxstr::fixed_string<4>(text.begin(), text.end());
-}
 ```
 
 ## Building from source
@@ -323,33 +322,16 @@ cmake -S . -B build -DFXSTR_BUILD_EXAMPLES=ON
 cmake --build build
 ```
 
-`xmake project -k compile_commands` regenerates `compile_commands.json` (it is also
-refreshed on every build), which provides compile flags for clangd and clice.
-
-## Verified configurations
-
-| CI job | Environment | Coverage |
-| --- | --- | --- |
-| ubuntu gcc / clang | latest GCC and Clang | build, self-test, examples |
-| windows msvc | Visual Studio 2022 | build, self-test, examples |
-| macos clang | latest Apple Clang | build, self-test, examples |
-| minimum gcc / clang | GCC 11.1, Clang 14 (Ubuntu 22.04) | header compiled with `-Werror` |
-| no exceptions | GCC, `-fno-exceptions`, with and without `FXSTR_NO_CHECKS` | self-test |
-| sanitizers | GCC with ASan and UBSan | self-test |
-| cmake | CMake install, `find_package`, pkg-config | consumer projects |
-
-The minimum-version job compiles the header only, because the self-test and examples use
-`std::format`.
-
 ## Differences from P3094R6
 
 | Topic | fxstr | P3094R6 |
 | --- | --- | --- |
 | Literal construction, comparison, concatenation | `consteval` | `consteval` |
 | Substrings | `substr<Pos, Count>()` provided | not provided |
+| Searching | `starts_with`, `ends_with`, `contains`, `find`, `rfind`, `compare`, `npos` | not provided |
+| Constexpr hash | `fxstr::hash` provided | not provided |
+| Runtime factory | `to_fixed<N>()` provided | not provided |
 | `<format>` support | guarded by a feature-test macro | always available |
-
-`substr` is the only functional extension; the remaining interface follows the proposal.
 
 ## Project layout
 
