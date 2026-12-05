@@ -7,14 +7,8 @@
 
 [English](README.md) | **简体中文**
 
-`fxstr` 是一个只依赖标准库的 C++20 单头文件库。长度是类型的一部分
-（`fxstr::fixed_string<4>` 就是 4 个字符），因此字符串可以直接作为非类型模板参数传递，
-构造、比较、拼接与 `substr` 也都能在常量表达式中完成。接口遵循
-[P3094R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3094r6.html)
-（`std::basic_fixed_string`）。
-
-内部就是一个 `CharT data_[N + 1]` 数组：字符加上结尾的 `'\0'`。类只是对这个数组的薄封装，
-所以它保持标准布局、可平凡复制、可作为结构化类型使用，值拷贝不分配内存，也能在关闭异常时编译。
+`fxstr` 是一个零依赖的 C++20 头文件库。
+`fxstr` 可以直接作为非类型模板参数传递，接口遵循[P3094R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3094r6.html)（`std::basic_fixed_string`）。
 
 ```cpp
 #include <fixed_string.hpp>
@@ -56,8 +50,7 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 
 ## 环境要求
 
-长度从初始化器推导（`fxstr::fixed_string s = "abc";`），这依赖别名模板的类模板实参推导
-（P1814R0），因此最低版本为：
+编译器最低版本要求：
 
 | 编译器 | 最低版本 | 备注 |
 | --- | --- | --- |
@@ -99,6 +92,9 @@ add_includedirs("path/to/fxstr/include")
 
 ```bash
 xmake install -y -o /your/prefix
+```
+
+```lua
 add_includedirs("/your/prefix/include")
 ```
 

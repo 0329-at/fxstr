@@ -9,7 +9,7 @@
 
 `fxstr` is a single-header C++20 library that builds against the standard library alone. The
 capacity is part of the type (`fxstr::fixed_string<4>` holds four characters), which is what
-lets a string be passed as a non-type template parameter and keeps construction,
+lets a string be used as a non-type template parameter and keeps construction,
 comparison, concatenation and `substr` usable in constant expressions. The interface follows
 [P3094R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3094r6.html)
 (`std::basic_fixed_string`).
@@ -104,6 +104,9 @@ An installed prefix can be used in the same way:
 
 ```bash
 xmake install -y -o /your/prefix
+```
+
+```lua
 add_includedirs("/your/prefix/include")
 ```
 
