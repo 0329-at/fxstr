@@ -38,8 +38,8 @@ int main() {
 | --- | --- |
 | 库头文件 | **C++20** 起可用；C++23 自动启用 `std::from_range` 构造；C++26 自动启用 `= delete("原因")`、`[[nodiscard("原因")]]` |
 | 示例与自检 | 统一使用 **C++23**（`std::print` / `std::println`、`std::from_range`） |
-| GCC | 实测 **16.2.0**：C++20 / C++23 / C++26 均编译并运行通过 |
-| Clang | 实测 **23.1.5**（`--target=x86_64-w64-windows-gnu`）：C++20 / C++23 / C++26 语法检查与常量求值通过（本机没有 MSVC 链接器，未做链接） |
+| GCC | 实测 **16.2.0**：库头文件在 C++20 / C++23 / C++26 下编译通过（C++20 为头文件级验证），演示、自检与示例在 C++23 下编译并运行通过 |
+| Clang | 实测 **23.1.5**（`--target=x86_64-w64-windows-gnu`）：库头文件在 C++20 / C++23 / C++26 下完成语法与常量求值检查，C++23 示例同样通过（本机没有 MSVC 链接器，未做链接） |
 | MSVC | **19.36+**：CI 覆盖（`msvc` 矩阵），依赖 C++20 的 `<format>`、concepts、ranges |
 | Apple Clang | Xcode 16 / macOS 15 及以上理论兼容（CI 覆盖 `macos-latest` + clang） |
 | 构建系统 | xmake **>= 2.9.0**；Windows 上没有 MSVC 时 `xmake.lua` 自动回退 MinGW |
