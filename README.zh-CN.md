@@ -75,7 +75,7 @@ CI 会在 GCC、Clang（Linux 与 macOS）和 MSVC 上构建并运行自测，�
 
 ## 安装
 
-### 单头文件
+### 头文件
 
 ```bash
 git clone https://github.com/0329-at/fxstr.git
@@ -185,8 +185,8 @@ int main() {
 HTTP/1.1 OK | 11 | view=HTTP/1.1 OK | count=1
 ```
 
-字面量构造、比较与拼接遵循 P3094R6 的约定是 `consteval`，只在编译期求值。运行期代码可以
-拷贝编译期常量、用迭代器区间构造，或者使用 `fxstr::to_fixed<N>()`：
+字面量构造、比较与拼接遵循 P3094R6 的约定是 `consteval`，只在编译期求值。
+运行期代码可以拷贝编译期常量、用迭代器区间构造，或者使用 `fxstr::to_fixed<N>()`：
 
 ```cpp
 constexpr fxstr::fixed_string method = "GET";    // 常量表达式
@@ -249,8 +249,6 @@ std::cout << fxstr::version;   // "1.4.0"
 `to_fixed` 与查找函数是对 P3094R6 的扩展，其余接口遵循提案。
 
 ### 编译期属性
-
-长度是类型的一部分，所以下面这些都不需要运行期计算：
 
 ```cpp
 constexpr fxstr::fixed_string s = "abc";
