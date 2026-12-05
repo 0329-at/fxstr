@@ -34,7 +34,8 @@ int main() {
     // 4) A std::string can be copied back into a fixed_string of matching size.
     constexpr std::size_t length = 5;
     if (owned.starts_with("hello")) {
-        const auto head = fxstr::to_fixed<length>(std::string_view(owned).substr(0, length));
+        const fxstr::fixed_string<length> head(owned.begin(),
+                                               owned.begin() + static_cast<std::ptrdiff_t>(length));
         if (head.starts_with("hel")) {
             std::cout << "head      : " << head << " (matched)\n";
         }

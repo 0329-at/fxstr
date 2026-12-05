@@ -24,9 +24,9 @@ using fxstr::fixed_string;
 
 // The version macros in the header must match the project version.
 static_assert(FXSTR_VERSION_MAJOR == 1);
-static_assert(FXSTR_VERSION_MINOR == 4);
+static_assert(FXSTR_VERSION_MINOR == 5);
 static_assert(FXSTR_VERSION_PATCH == 0);
-static_assert(fxstr::version == "1.4.0");
+static_assert(fxstr::version == "1.5.0");
 
 // A check that does not depend on NDEBUG.
 void check(bool condition, const char* what) {
@@ -125,9 +125,6 @@ static_assert(from_literal.find("zz") == fxstr::fixed_string<5>::npos);
 static_assert(from_literal.compare("hello") == 0);
 static_assert(from_literal.compare("hellp") < 0);
 
-// ---------- Runtime factory (extension) ----------
-static_assert(fxstr::to_fixed<5>("hello") == from_literal);
-
 // ---------- Implicit conversion ----------
 static_assert(std::string_view(from_literal) == "hello");
 
@@ -161,10 +158,11 @@ int main() {
 #endif
     check(lhs.at(0) == 'h' && lhs.at(4) == 'o', "at() with valid indices");
 
-    // to_fixed() accepts a runtime string_view; the size must match exactly.
+    // Runtime construction uses the iterator constructor; the capacity is fixed by the
+    // type, so the view is sliced to the exact size first.
     const std::string_view runtime_text = "world";
-    const auto runtime_fixed = fxstr::to_fixed<5>(runtime_text);
-    check(runtime_fixed.view() == "world", "to_fixed from string_view");
+    const fixed_string<5> runtime_fixed(runtime_text.begin(), runtime_text.end());
+    check(runtime_fixed.view() == "world", "iterator construction from string_view");
 
     // libstdc++'s std::hash<string_view>::operator() is not constexpr, so compare at runtime.
     check(std::hash<fixed_string<5>>{}(lhs) == std::hash<std::string_view>{}("hello"), "std::hash");

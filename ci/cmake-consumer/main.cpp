@@ -13,7 +13,7 @@ consteval int exit_code() {
 }
 
 int main() {
-    static_assert(fxstr::version == "1.4.0");
+    static_assert(fxstr::version == "1.5.0");
     static_assert(exit_code<"ok">() == 0);
     static_assert(exit_code<"fail">() == 1);
 

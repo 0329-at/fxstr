@@ -3,10 +3,8 @@
 //
 // fixed_string.hpp -- a standard-library-only, single-header fixed-capacity string for C++20.
 //
-// The interface follows the P3094R6 proposal. Extensions are marked in the class:
-//   * substr<Pos, Count>() and the searching helpers (starts_with, ends_with, contains,
-//     find, rfind, compare);
-//   * to_fixed<N>(), a runtime factory for converting a string view.
+// The interface follows the P3094R6 proposal. The only extensions are substr<Pos, Count>()
+// and the searching helpers (starts_with, ends_with, contains, find, rfind, compare).
 // from_range construction and the std::formatter specialization are guarded by feature-test
 // macros, so the header also builds with C++20 standard libraries that ship less than C++23.
 // Literal construction, comparison and concatenation are consteval, exactly as the
@@ -15,9 +13,9 @@
 
 // Library version. Keep in sync with CMakeLists.txt and xmake.lua (checks live in the test).
 #define FXSTR_VERSION_MAJOR 1
-#define FXSTR_VERSION_MINOR 4
+#define FXSTR_VERSION_MINOR 5
 #define FXSTR_VERSION_PATCH 0
-#define FXSTR_VERSION "1.4.0"
+#define FXSTR_VERSION "1.5.0"
 
 #include <algorithm>
 #include <array>
@@ -403,23 +401,6 @@ basic_fixed_string(std::from_range_t, std::array<CharT, N>) -> basic_fixed_strin
 template <typename CharT, std::size_t N>
 constexpr void swap(basic_fixed_string<CharT, N>& lhs, basic_fixed_string<CharT, N>& rhs) noexcept {
     lhs.swap(rhs);
-}
-
-// ---------- Runtime factory ----------
-// Builds fixed_string<N> from a string_view. The size must match exactly; truncation is
-// not implied, because a silently shortened value is rarely what the caller wants.
-template <std::size_t N, typename CharT = char>
-[[nodiscard]] constexpr basic_fixed_string<CharT, N> to_fixed(std::basic_string_view<CharT> text) {
-    detail::expects(text.size() == N);
-    return basic_fixed_string<CharT, N>(text.begin(), text.end());
-}
-
-// Literal overload: deduction from a character array does not go through the
-// string_view conversion, so the array form is spelled out separately.
-template <std::size_t N, typename CharT, std::size_t M>
-[[nodiscard]] constexpr basic_fixed_string<CharT, N> to_fixed(const CharT (&text)[M]) {
-    static_assert(M == N + 1, "the literal must contain exactly N characters");
-    return basic_fixed_string<CharT, N>(text, text + N);
 }
 
 // ---------- Common aliases ----------

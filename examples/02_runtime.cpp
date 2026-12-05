@@ -15,10 +15,11 @@
 int main() {
     constexpr std::string_view request = "GET /index.html HTTP/1.1";
 
-    // to_fixed<N>() copies a runtime string_view. The length must match N, so the caller
-    // slices the view to the exact size instead of relying on silent truncation.
-    const auto method = fxstr::to_fixed<3>(request.substr(0, 3));
-    const auto version = fxstr::to_fixed<8>(request.substr(request.size() - 8));
+    // Runtime construction goes through the iterator constructor; the capacity is part of
+    // the type, so the caller slices the view to the exact size instead of relying on
+    // silent truncation.
+    const fxstr::fixed_string<3> method(request.begin(), request.begin() + 3);
+    const fxstr::fixed_string<8> version(request.end() - 8, request.end());
 
     std::cout << std::format("method  = {:<6} ({})\n", method, method.size());
     std::cout << std::format("version = {:<6} ({})\n", version, version.size());
