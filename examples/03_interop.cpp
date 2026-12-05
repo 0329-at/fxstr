@@ -34,7 +34,7 @@ int main() {
     constexpr std::size_t length = 5;
     if (owned.size() >= length) {
         const fxstr::fixed_string<length> head(owned.begin(), owned.begin() + length);
-        if (head == "hello") {
+        if (head.view() == "hello") {
             std::cout << "head      : " << head << " (matched)\n";
         }
     }

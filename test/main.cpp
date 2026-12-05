@@ -104,14 +104,18 @@ static_assert(std::string_view(from_literal) == "hello");
 }  // namespace
 
 int main() {
-    fixed_string<5> lhs = "hello";
-    fixed_string<5> rhs = "world";
+    // Literal construction is consteval (P3094R6), so runtime values are copies of
+    // compile-time constants or are built from iterators / ranges.
+    constexpr fixed_string<5> hello = "hello";
+    constexpr fixed_string<5> world = "world";
+    fixed_string<5> lhs = hello;
+    fixed_string<5> rhs = world;
 
     // Non-member swap and member swap.
     fxstr::swap(lhs, rhs);
-    check(lhs == "world" && rhs == "hello", "fxstr::swap");
+    check(lhs.view() == "world" && rhs.view() == "hello", "fxstr::swap");
     lhs.swap(rhs);
-    check(lhs == "hello" && rhs == "world", "basic_fixed_string::swap");
+    check(lhs.view() == "hello" && rhs.view() == "world", "basic_fixed_string::swap");
 
     // at() throws std::out_of_range for an out-of-bounds index.
     bool threw = false;
@@ -129,9 +133,9 @@ int main() {
     // hash and operator== make fixed_string usable as an unordered_map key.
     std::unordered_map<fixed_string<5>, int> counts;
     counts[lhs] = 42;
-    counts[fixed_string<5>{"hello"}] += 1;
+    counts[hello] += 1;
     check(counts.size() == 1, "unordered_map key");
-    check(counts.at("hello") == 43, "unordered_map value");
+    check(counts.at(hello) == 43, "unordered_map value");
 
     // formatter
     check(std::format("{}", lhs) == "hello", "formatter {}");

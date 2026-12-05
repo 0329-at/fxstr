@@ -3,12 +3,12 @@
 //
 // fixed_string.hpp -- a zero-dependency, header-only fixed-capacity string for C++20.
 //
-// The interface follows the P3094R6 proposal, with three deliberate differences:
-//   * literal construction, comparison and concatenation are constexpr, not consteval,
-//     so runtime objects can be compared/concatenated with literals as well;
+// The interface follows the P3094R6 proposal, with two deliberate differences:
 //   * substr<Pos, Count>() is provided as an extension;
 //   * from_range construction and the std::formatter specialization are guarded by
 //     feature-test macros, so the header also builds with C++20 compilers.
+// Literal construction, comparison and concatenation are consteval, exactly as the
+// proposal specifies.
 #pragma once
 
 #include <algorithm>
@@ -114,9 +114,8 @@ public:
     constexpr explicit basic_fixed_string(Chars... chars) noexcept : data_{chars..., CharT{}} {}
 
     // From a character array whose extent is exactly N + 1 (the last element is '\0').
-    // constexpr rather than consteval: literals are folded at compile time anyway, and
-    // runtime arrays can use the same constructor.
-    constexpr basic_fixed_string(const CharT (&txt)[N + 1]) noexcept {
+    // consteval, as required by P3094R6: a literal is always known at compile time.
+    consteval basic_fixed_string(const CharT (&txt)[N + 1]) noexcept {
         detail::expects(txt[N] == CharT{});
         for (std::size_t i = 0; i < N; ++i) {
             data_[i] = txt[i];
@@ -251,7 +250,7 @@ public:
     // fixed_string + literal: the literal's extent determines the result size.
     template <std::size_t N2>
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
-    constexpr friend basic_fixed_string<CharT, N + N2 - 1>
+    consteval friend basic_fixed_string<CharT, N + N2 - 1>
     operator+(const basic_fixed_string& lhs, const CharT (&rhs)[N2]) noexcept {
         detail::expects(rhs[N2 - 1] == CharT{});
         CharT text[N + N2]{};  // N + N2 - 1 characters plus the trailing '\0'
@@ -263,7 +262,7 @@ public:
     // literal + fixed_string
     template <std::size_t N1>
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
-    constexpr friend basic_fixed_string<CharT, N1 + N - 1>
+    consteval friend basic_fixed_string<CharT, N1 + N - 1>
     operator+(const CharT (&lhs)[N1], const basic_fixed_string& rhs) noexcept {
         detail::expects(lhs[N1 - 1] == CharT{});
         CharT text[N1 + N]{};  // N1 + N - 1 characters plus the trailing '\0'
@@ -279,7 +278,7 @@ public:
         return lhs.view() == rhs.view();
     }
     template <std::size_t N2>
-    [[nodiscard]] friend constexpr bool operator==(const basic_fixed_string& lhs,
+    [[nodiscard]] friend consteval bool operator==(const basic_fixed_string& lhs,
                                                    const CharT (&rhs)[N2]) noexcept {
         detail::expects(rhs[N2 - 1] == CharT{});
         return lhs.view() == std::basic_string_view<CharT>(rhs, N2 - 1);
@@ -291,7 +290,7 @@ public:
         return lhs.view() <=> rhs.view();
     }
     template <std::size_t N2>
-    [[nodiscard]] friend constexpr auto operator<=>(const basic_fixed_string& lhs,
+    [[nodiscard]] friend consteval auto operator<=>(const basic_fixed_string& lhs,
                                                     const CharT (&rhs)[N2]) noexcept {
         detail::expects(rhs[N2 - 1] == CharT{});
         return lhs.view() <=> std::basic_string_view<CharT>(rhs, N2 - 1);

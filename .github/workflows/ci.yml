@@ -36,12 +36,12 @@ jobs:
 
       - name: Build library, demo, tests and examples
         run: >
-          xmake build -y fixed_string_demo fixed_string_test
+          xmake build -y fxstr_demo fxstr_test
           example_01_compile_time example_02_runtime example_03_interop
 
       - name: Run demo and examples
         run: |
-          xmake run fixed_string_demo
+          xmake run fxstr_demo
           xmake run example_01_compile_time
           xmake run example_02_runtime
           xmake run example_03_interop

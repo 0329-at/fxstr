@@ -2,8 +2,11 @@
 // Copyright (c) 2026 0329-at
 //
 /// @file 02_runtime.cpp
-/// @brief Runtime usage: turn a std::string_view into a fixed_string, then use it
-///        with std::format and std::unordered_map.
+/// @brief Runtime usage: fixed_string as an unordered_map key, built from a runtime
+///        std::string_view or from a compile-time literal.
+///
+/// Literal construction is consteval (P3094R6), so a literal produces a compile-time
+/// value; runtime objects are copies of such values or are built from iterators.
 
 #include <fixed_string.hpp>
 
@@ -34,13 +37,16 @@ int main() {
         std::cout << std::format("{:<8}|{:>8}\n", *method, "method");
     }
 
-    // Fixed-size strings work as unordered_map keys.
+    // Compile-time literals are declared constexpr; at runtime they behave like values.
+    constexpr fxstr::fixed_string<4> get = "GET ";
+    constexpr fxstr::fixed_string<4> post = "POST";
+
     std::unordered_map<fxstr::fixed_string<4>, int> counters;
-    counters[fxstr::fixed_string<4>("GET ")];
-    ++counters[fxstr::fixed_string<4>("POST")];
+    counters[get] = 0;
+    ++counters[post];
 
     // The conversion to std::string_view is implicit.
-    std::string_view view = fxstr::fixed_string<4>("POST");
+    std::string_view view = post;
     std::cout << "view = " << view << '\n';
 
     const auto too_long = to_fixed<2>("GET");

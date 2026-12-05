@@ -10,35 +10,51 @@
 #include <format>
 #include <iostream>
 
-// 1) The size is part of the type, so the string can be a non-type template parameter.
-template <fxstr::fixed_string Name, int Id>
-struct event {
-    static constexpr auto name = Name;
-    static constexpr int id = Id;
+// A command table whose command names are part of the type: a typo becomes a
+// compile error, not a runtime lookup failure.
+template <fxstr::fixed_string Command>
+consteval int exit_code() {
+    if constexpr (Command == "build") {
+        return 0;
+    } else if constexpr (Command == "test") {
+        return 1;
+    } else if constexpr (Command == "clean") {
+        return 2;
+    } else {
+        static_assert(Command.size() == 0, "unknown command");
+        return 127;
+    }
+}
+
+static_assert(exit_code<"build">() == 0);
+static_assert(exit_code<"test">() == 1);
+static_assert(exit_code<"clean">() == 2);
+
+// The command type carries its name as a non-type template parameter.
+template <fxstr::fixed_string Command>
+struct subcommand {
+    static constexpr auto name = Command;
 };
 
-using boot = event<"boot", 1>;
-using shutdown = event<"shutdown", 2>;
-
-static_assert(boot::id < shutdown::id);
-static_assert(boot::name != shutdown::name);
+static_assert(subcommand<"build">::name == "build");
 
 int main() {
-    // 2) Nothing to spell out: the size is deduced.
-    constexpr fxstr::fixed_string greeting = "hello";
-    static_assert(greeting.size() == 5);
+    // 1) Nothing to spell out: the size is deduced.
+    constexpr fxstr::fixed_string tool = "fxstr";
+    static_assert(tool.size() == 5);
 
-    // 3) The result size of a concatenation is deduced as well.
-    constexpr auto message = greeting + ", fixed_string!";
-    static_assert(message.size() == 20);
-    static_assert(message == "hello, fixed_string!");
+    // 2) The result size of a concatenation is deduced as well.
+    constexpr auto banner = tool + " v1.0";
+    static_assert(banner.size() == 10);
+    static_assert(banner == "fxstr v1.0");
 
-    // 4) Substrings are also computed at compile time.
-    constexpr auto who = message.substr<7, 12>();
-    static_assert(who == "fixed_string");
+    // 3) Substrings are computed at compile time too.
+    constexpr auto version = banner.substr<6, 4>();
+    static_assert(version == "v1.0");
 
-    // 5) Printable through std::format (the formatter specialization is built in).
-    std::cout << std::format("message = {}\n", message);
-    std::cout << std::format("who     = {}\n", who);
-    std::cout << std::format("event   = {} #{}\n", boot::name, boot::id);
+    // 4) Printable through std::format (the formatter specialization is built in).
+    std::cout << std::format("banner  = {}\n", banner);
+    std::cout << std::format("version = {}\n", version);
+    std::cout << std::format("build   -> exit code {}\n", exit_code<"build">());
+    std::cout << std::format("test    -> exit code {}\n", exit_code<"test">());
 }

@@ -1,4 +1,4 @@
-fixed_string — a zero-dependency, header-only fixed-capacity string for C++
+fxstr — a zero-dependency, header-only fixed-capacity string for C++
 
 Copyright (c) 2026 0329-at
 

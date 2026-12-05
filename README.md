@@ -1,62 +1,101 @@
-# fixed_string
+# fxstr
 
-[![CI](https://github.com/0329-at/fixed_string/actions/workflows/ci.yml/badge.svg)](https://github.com/0329-at/fixed_string/actions/workflows/ci.yml)
+[![CI](https://github.com/0329-at/fxstr/actions/workflows/ci.yml/badge.svg)](https://github.com/0329-at/fxstr/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20%2B-blue.svg)](#requirements)
 
 **English** | [简体中文](README.zh-CN.md)
 
-A zero-dependency, header-only **fixed-capacity string** for C++20 and newer. The length
-is part of the type, so a `fixed_string` can be used as a non-type template parameter,
-and construction, concatenation, comparison and substring all work during constant
-evaluation. The interface follows [P3094R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3094r6.html)
+`fxstr` is a zero-dependency, header-only **fixed-capacity string** for C++20 and newer.
+The length is part of the type, so a string can be used as a non-type template
+parameter, and construction, concatenation, comparison and substring all work during
+constant evaluation. The interface follows
+[P3094R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3094r6.html)
 (`std::basic_fixed_string`).
 
 ```cpp
 #include <fixed_string.hpp>
 
-template <fxstr::fixed_string Name, int Id>
-struct event { /* ... */ };
+// The address is part of the type: the whole check is evaluated at compile time.
+template <fxstr::fixed_string Address>
+consteval bool is_valid_ipv4() {
+    unsigned dots = 0, digits = 0, octet = 0;
+    for (char c : Address) {
+        if (c == '.') {
+            if (digits == 0 || octet > 255) return false;
+            octet = 0, digits = 0, ++dots;
+        } else if (c >= '0' && c <= '9') {
+            if (++digits > 3) return false;
+            octet = octet * 10 + static_cast<unsigned>(c - '0');
+        } else {
+            return false;
+        }
+    }
+    return dots == 3 && digits > 0 && octet <= 255;
+}
 
-using boot = event<"boot", 1>;           // the size is deduced: fixed_string<4>
-constexpr auto greeting = "hello";       // fixed_string<5>
-constexpr auto message = greeting + ", world"; // fixed_string<12>
-static_assert(message == "hello, world");
+constexpr fxstr::fixed_string dns = "10.0.0.1";   // fxstr::fixed_string<9>: size deduced
+static_assert(is_valid_ipv4<dns>());
+static_assert(!is_valid_ipv4<"192.168.1.256">());
 ```
 
-## Highlights
+A typo in a protocol string, an IP address or a command name becomes a compile error,
+without any runtime parser.
+
+## Why fxstr
 
 - **Zero dependencies** — one header, standard library only.
-- **Compile-time friendly** — the size is deduced from the initializer; the type is a
-  structural type, so it works as a template parameter.
+- **Type-level length** — the size is deduced from the initializer; the type is structural,
+  so it works directly as a template parameter.
+- **Constant expression first** — literal construction, comparison and concatenation are
+  `consteval`, exactly as P3094R6 specifies.
 - **Always NUL-terminated** — `data()[size()]` is `'\0'`, so `c_str()` is safe.
-- **No heap allocation** — characters live inside the object (`sizeof(fixed_string<N>) == N + 1`).
+- **No heap allocation** — characters live inside the object
+  (`sizeof(fixed_string<N>) == N + 1`, `std::is_trivially_copyable_v`).
 - **Standard interop** — implicit `std::string_view`, `std::hash`, `std::formatter`,
   iterators, ranges, stream output.
-- **Safe contracts** — out-of-range access is checked during constant evaluation
-  (compile error) and in debug builds (assertion).
 
 ## Requirements
 
-- A C++20 compiler with concepts, ranges and three-way comparison:
-  GCC ≥ 11, Clang ≥ 14, MSVC ≥ 19.30.
-- `<format>` is used when the standard library provides it (GCC ≥ 13, Clang with
-  libc++ ≥ 17, MSVC ≥ 19.30); on a standard library without `<format>` the header still
-  works, only the `std::formatter` specialization is dropped.
-- [xmake](https://xmake.io) ≥ 2.9 **only** to build the demo, tests and examples.
-  The library itself is a single header and has no build requirements.
+The library itself is a single header and needs **C++20** (concepts, ranges,
+`<=>`). These are the minimum compiler versions:
 
-The configure step fails with a readable message when the selected compiler does not
-provide C++20 support:
+| Compiler | Minimum version | Notes |
+| --- | --- | --- |
+| GCC | **11.1** | `<format>` from GCC 13 (optional; the header works without it) |
+| Clang | **14.0** | `<format>` needs libc++ 17 or newer |
+| MSVC | **19.30** (VS 2022 17.0) | build with `/std:c++20` |
+| Apple Clang | **15.0** | `<format>` support depends on the Xcode SDK |
+
+`<format>` and `std::from_range` are optional: the header detects them through
+feature-test macros and only those extras are dropped on older standard libraries.
+
+To build the demo, tests and examples you also need [xmake](https://xmake.io) ≥ 2.9.
+The configure step fails with a readable message when the compiler lacks C++20:
 
 ```text
-error: fixed_string requires C++20 or newer (concepts, ranges, three-way comparison)
+error: fxstr requires C++20 or newer (concepts, ranges, three-way comparison)
+```
+
+## Consteval semantics
+
+Literal construction, comparison and concatenation are `consteval` (P3094R6): they must
+be evaluated at compile time. Runtime code copies a compile-time constant, or builds a
+string from an iterator range.
+
+```cpp
+constexpr fxstr::fixed_string method = "GET";   // ok: constant expression
+fxstr::fixed_string<3> runtime_method = method; // ok: copy of a constant
+
+// fxstr::fixed_string<3> bad = "GET";          // error: consteval call at runtime
+// runtime_method == "GET"                      // error: consteval comparison at runtime
+if (runtime_method.view() == "GET") { /* ... */ } // ok: compare as std::string_view
 ```
 
 ## Quick start
 
-Copy `include/fixed_string.hpp` into your project, or add the `include/` directory to
-the include path, then:
+Copy `include/fixed_string.hpp` into your project (or add `include/` to the include
+path) and include it:
 
 ```cpp
 #include <fixed_string.hpp>
@@ -70,23 +109,20 @@ int main() {
     // 1. The size is deduced from the literal.
     constexpr fxstr::fixed_string protocol = "HTTP";
 
-    // 2. Use it as a non-type template parameter.
-    static_assert(protocol.size() == 4);
-
-    // 3. Concatenation keeps the size in the type: fixed_string<12>.
+    // 2. Concatenation keeps the size in the type: fixed_string<12>.
     constexpr auto header = protocol + "/1.1 " + "OK";
     static_assert(header == "HTTP/1.1 OK");
 
-    // 4. Substrings are computed at compile time as well.
+    // 3. Substrings are computed at compile time as well.
     static_assert(header.substr<9, 2>() == "OK");
 
-    // 5. Runtime interop: string_view, format and unordered_map keys.
+    // 4. Runtime interop: string_view, format and unordered_map keys.
     std::string_view view = header;
-    std::unordered_map<fxstr::fixed_string<4>, int> counters;
-    ++counters[protocol];
+    std::unordered_map<fxstr::fixed_string<11>, int> counters;
+    ++counters[header];
 
     std::cout << std::format("{} | {} | view={} | count={}\n", header, header.size(), view,
-                             counters.at(protocol));
+                             counters.at(header));
 }
 ```
 
@@ -96,57 +132,42 @@ Output:
 HTTP/1.1 OK | 11 | view=HTTP/1.1 OK | count=1
 ```
 
-## Build, test and run
+## Installation
+
+### Copy the header
 
 ```bash
-# Configure (pick the toolchain you have; no toolchain is assumed by the project).
-xmake f -c -y --toolchain=gcc      # or: clang / msvc / mingw
-
-# The default build only builds the header-only library target.
-xmake
-
-# Build and run every target.
-xmake build -y fixed_string_demo fixed_string_test \
-    example_01_compile_time example_02_runtime example_03_interop
-xmake run fixed_string_demo
-xmake run example_01_compile_time
-xmake run example_02_runtime
-xmake run example_03_interop
-
-# Run the self-test.
-xmake test -y
+git clone https://github.com/0329-at/fxstr.git
+cp fxstr/include/fixed_string.hpp your_project/include/
 ```
-
-`xmake project -k compile_commands` regenerates `compile_commands.json` (it is updated
-automatically on every build), which gives clangd / clice full completion.
-
-## Integration
 
 ### xmake
 
 ```lua
-add_includedirs("path/to/fixed_string/include")
+add_includedirs("path/to/fxstr/include")
 -- or, when the checkout is a subdirectory:
-add_includedirs("third_party/fixed_string/include")
+add_includedirs("third_party/fxstr/include")
 ```
 
-### CMake
+### CMake (FetchContent)
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(
-    fixed_string
-    GIT_REPOSITORY https://github.com/0329-at/fixed_string.git
-    GIT_TAG        v1.0.0)
-FetchContent_MakeAvailable(fixed_string)   # target: fixed_string
 
-target_link_libraries(my_app PRIVATE fixed_string)
+FetchContent_Declare(
+    fxstr
+    GIT_REPOSITORY https://github.com/0329-at/fxstr.git
+    GIT_TAG        v1.1.0)
+
+FetchContent_MakeAvailable(fxstr)
+
+target_link_libraries(my_app PRIVATE fxstr::fxstr)
 ```
 
 ### Plain compiler flags
 
 ```bash
-g++ -std=c++20 -Ipath/to/fixed_string/include main.cpp
+g++ -std=c++20 -Ipath/to/fxstr/include main.cpp
 ```
 
 ## API overview
@@ -154,7 +175,7 @@ g++ -std=c++20 -Ipath/to/fixed_string/include main.cpp
 | Category | Members |
 | --- | --- |
 | Types | `basic_fixed_string<CharT, N>`, `fixed_string<N>`, `fixed_u8string`, `fixed_u16string`, `fixed_u32string`, `fixed_wstring` |
-| Construction | from characters (`'a', 'b', 'c'`), from a string literal, from an iterator range, from a range (`std::from_range`), copy |
+| Construction | from characters (`'a', 'b', 'c'`), from a string literal (`consteval`), from an iterator range, from a range (`std::from_range`), copy |
 | Capacity | `size()`, `length()`, `max_size()`, `empty()` — also usable as values: `decltype(s)::size` |
 | Element access | `operator[]`, `at()`, `front()`, `back()` |
 | Iteration | `begin()`, `end()`, `cbegin()`, `cend()`, `rbegin()`, `rend()`, `crbegin()`, `crend()` |
@@ -202,16 +223,39 @@ std::optional<fxstr::fixed_string<4>> to_fixed(std::string_view text) {
 }
 ```
 
+## Build from source
+
+```bash
+# Configure. The project does not assume a toolchain; pass yours:
+xmake f -c -y --toolchain=gcc      # or: clang / msvc / mingw
+
+# Default build: the header-only library only.
+xmake
+
+# Build and run every target.
+xmake build -y fxstr_demo fxstr_test \
+    example_01_compile_time example_02_runtime example_03_interop
+xmake run fxstr_demo
+xmake run example_01_compile_time
+xmake run example_02_runtime
+xmake run example_03_interop
+
+# Run the self-test.
+xmake test -y
+```
+
+`xmake project -k compile_commands` regenerates `compile_commands.json` (it is also
+updated on every build), which gives clangd / clice full completion.
+
 ## Differences from P3094R6
 
-| Topic | This library | P3094R6 |
+| Topic | fxstr | P3094R6 |
 | --- | --- | --- |
-| Literal operations | `constexpr` | `consteval` |
+| Literal construction / comparison / concatenation | `consteval` | `consteval` |
 | Substrings | `substr<Pos, Count>()` provided | not provided |
-| `<format>` support | guarded by `__has_include(<format>)` | always available |
+| `<format>` support | guarded by feature-test macro | always available |
 
-`constexpr` instead of `consteval` keeps runtime values usable: `runtime_str == "abc"` and
-`runtime_str + "!"` compile, while constant expressions are still evaluated at compile time.
+The only functional extension is `substr`; everything else mirrors the proposal.
 
 ## Directory layout
 
@@ -221,6 +265,7 @@ std::optional<fxstr::fixed_string<4>> to_fixed(std::string_view text) {
 ├── src/main.cpp                # demo: compile-time IPv4 parser
 ├── test/main.cpp               # self-test (compile-time + runtime checks)
 ├── examples/                   # three small, self-contained examples
+├── CMakeLists.txt              # CMake INTERFACE target for FetchContent users
 ├── xmake.lua                   # build system: library, demo, tests, examples
 ├── .github/workflows/ci.yml    # GCC / Clang / MSVC CI
 ├── LICENSE
