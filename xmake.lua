@@ -24,7 +24,12 @@ template <std::integral T>
 constexpr T identity(T value) { return value; }
 
 int main() {
+#if defined(_MSVC_LANG)
+    // MSVC reports C++20 through _MSVC_LANG unless /Zc:__cplusplus is enabled.
+    static_assert(_MSVC_LANG >= 202002L);
+#else
     static_assert(__cplusplus >= 202002L);
+#endif
     return identity(0);
 }
 ]]
