@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 0329-at
 //
-// Compiles with the minimum supported compilers (GCC 12, Clang 19, MSVC 19.27). This is
+// Compiles with the minimum supported compilers (GCC 13, Clang 19, MSVC 19.27). This is
 // the compile check for the alias-template CTAD requirement: the length is deduced, not
 // written out. <format> may be missing there, so only the C++20 core is exercised.
 #include <fixed_string.hpp>

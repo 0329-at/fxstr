@@ -62,7 +62,7 @@ target("fxstr")
     add_installfiles("LICENSE", "COPYRIGHT", { prefixdir = "share/fxstr" })
     on_config(function (target)
         assert(target:check_cxxsnippets(cxx20_probe),
-               "fxstr requires C++20 with alias-template CTAD (GCC 12+, Clang 19+, MSVC 19.27+)")
+               "fxstr requires C++20 with alias-template CTAD (GCC 13+, Clang 19+, MSVC 19.27+)")
     end)
 
 -- Self-test and examples are opt-in, so a bare `xmake` builds only the library target.

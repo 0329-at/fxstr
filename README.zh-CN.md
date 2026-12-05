@@ -60,7 +60,7 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 
 | 编译器 | 最低版本 | 备注 |
 | --- | --- | --- |
-| GCC | 12.1 | `<format>` 需要 GCC 13，可选 |
+| GCC | 13.1 | `<format>` 自 13.1 起可用，可选 |
 | Clang | 19.1 | `<format>` 需要 libc++ 17 或更新 |
 | MSVC | 19.27（VS 2019 16.7） | 使用 `/std:c++20` |
 | Apple Clang | 17.0（Xcode 16.3） | `<format>` 取决于 Xcode SDK |
@@ -73,7 +73,7 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 失败并给出提示：
 
 ```text
-error: fxstr requires C++20 with alias-template CTAD (GCC 12+, Clang 19+, MSVC 19.27+)
+error: fxstr requires C++20 with alias-template CTAD (GCC 13+, Clang 19+, MSVC 19.27+)
 ```
 
 CI 会在 GCC、Clang（Linux 与 macOS）和 MSVC 上构建并运行自测，覆盖最低编译器版本、
@@ -97,7 +97,7 @@ add_includedirs("path/to/fxstr/include")
 已安装的前缀目录用法相同：
 
 ```bash
-xmake install -y fxstr --installdir=/your/prefix
+xmake install -y -o /your/prefix
 add_includedirs("/your/prefix/include")
 ```
 

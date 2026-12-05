@@ -16,13 +16,13 @@ All notable changes to fxstr are documented here. The format follows
 
 ### Changed
 
-- Minimum compiler versions raised to GCC 12.1, Clang 19.1, MSVC 19.27 (VS 2019 16.7) and
+- Minimum compiler versions raised to GCC 13.1, Clang 19.1, MSVC 19.27 (VS 2019 16.7) and
   Apple Clang 17.0 (Xcode 16.3), all of which implement alias-template CTAD (P1814R0).
   Sizes of literals are therefore deduced everywhere (`fxstr::fixed_string s = "abc";`),
   and the note about writing them explicitly is gone.
 - The configure-time probe in `xmake.lua` also verifies alias-template CTAD and reports
-  `fxstr requires C++20 with alias-template CTAD (GCC 12+, Clang 19+, MSVC 19.27+)`.
-- CI replaces the GCC 11 / Clang 14 job with dedicated GCC 12 and Clang 19 jobs.
+  `fxstr requires C++20 with alias-template CTAD (GCC 13+, Clang 19+, MSVC 19.27+)`.
+- CI replaces the GCC 11 / Clang 14 job with dedicated GCC 13 and Clang 19 jobs.
 - Both READMEs were restructured and shortened: duplicated tables were merged into the
   requirements section, and the compile-time semantics now live with the usage example.
 

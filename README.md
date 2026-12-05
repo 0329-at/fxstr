@@ -62,7 +62,7 @@ The size of the initializer is deduced through alias-template class argument ded
 
 | Compiler | Minimum version | Notes |
 | --- | --- | --- |
-| GCC | 12.1 | `<format>` from GCC 13, optional |
+| GCC | 13.1 | `<format>` available since 13.1, optional |
 | Clang | 19.1 | `<format>` requires libc++ 17 or later |
 | MSVC | 19.27 (VS 2019 16.7) | build with `/std:c++20` |
 | Apple Clang | 17.0 (Xcode 16.3) | `<format>` depends on the Xcode SDK |
@@ -76,7 +76,7 @@ Building the tests and examples requires [xmake](https://xmake.io) 2.9 or later.
 configure step stops with a diagnostic when the compiler is too old:
 
 ```text
-error: fxstr requires C++20 with alias-template CTAD (GCC 12+, Clang 19+, MSVC 19.27+)
+error: fxstr requires C++20 with alias-template CTAD (GCC 13+, Clang 19+, MSVC 19.27+)
 ```
 
 Continuous integration builds and runs the self-test on GCC, Clang (Linux and macOS) and
@@ -101,7 +101,7 @@ add_includedirs("path/to/fxstr/include")
 An installed prefix can be used in the same way:
 
 ```bash
-xmake install -y fxstr --installdir=/your/prefix
+xmake install -y -o /your/prefix
 add_includedirs("/your/prefix/include")
 ```
 

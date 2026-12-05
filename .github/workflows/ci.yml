@@ -48,23 +48,23 @@ jobs:
       - name: Test
         run: xmake test -y
 
-  # Proof that the documented minimum compiler versions actually work. GCC 12 and Clang 19
+  # Proof that the documented minimum compiler versions actually work. GCC 13 and Clang 19
   # are the first releases with alias-template CTAD (P1814R0), which deduces the length in
   # `fxstr::fixed_string name = "abc";`. Neither is the runner default, so they are installed
   # explicitly. <format> may be missing in the standard library, so only the header is compiled.
   minimum-gcc:
-    name: minimum / gcc 12
+    name: minimum / gcc 13
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install GCC 12
+      - name: Install GCC 13
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-12 g++-12
+          sudo apt-get install -y gcc-13 g++-13
 
       - name: Compile the header (deduced sizes, no <format>)
-        run: g++-12 -std=c++20 -Iinclude -Wall -Wextra -Wpedantic -Werror ci/header-check.cpp -o header-check
+        run: g++-13 -std=c++20 -Iinclude -Wall -Wextra -Wpedantic -Werror ci/header-check.cpp -o header-check
 
       - name: Run the header check
         run: ./header-check
