@@ -256,8 +256,8 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | ---- | ----- | ------- |
 | `substr<Pos, Count>` | 提供 | 不提供 |
 | 查找函数 | 提供 | 不提供 |
-| 字面量构造函数与字面量运算符 | `consteval` | `consteval` |
-| 别名模板 CTAD | 必需 | 必需 |
+
+字面量构造、比较和拼接在两者中都是 `consteval`，并且两者都要求别名模板 CTAD。
 
 ## 项目结构
 

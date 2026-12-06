@@ -265,8 +265,9 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | ------- | ----- | ------- |
 | `substr<Pos, Count>` | provided | not provided |
 | Searching helpers | provided | not provided |
-| Literal constructor and literal operators | `consteval` | `consteval` |
-| Alias-template CTAD | required | required |
+
+Literal construction, comparison and concatenation are `consteval` in both, and both
+require alias-template CTAD.
 
 ## Project layout
 
