@@ -24,9 +24,9 @@ jobs:
           grep -q "\"version\": \"$header\"" ports/fxstr/vcpkg.json
           grep -q "find_package(fxstr $short CONFIG REQUIRED)" ci/cmake-consumer/CMakeLists.txt
           grep -q "pkg-config --modversion fxstr)\" = \"$header\"" .github/workflows/ci.yml
-          grep -q "FXSTR_VERSION_MINOR == $minor" test/main.cpp
-          grep -q "fxstr::version == \"$header\"" test/main.cpp
-          grep -q "GIT_TAG        v$header" README.md README.zh-CN.md
+          grep -q "FXSTR_VERSION_MINOR == $minor" test/construction_test.cpp
+          grep -q "fxstr::version == \"$header\"" test/construction_test.cpp
+          grep -q "GIT_TAG[[:space:]]*v$header" README.md README.zh-CN.md
           echo "all version references match"
 
   build:
@@ -59,13 +59,13 @@ jobs:
       - name: Build library, self-test and examples
         run: >
           xmake build -y fxstr_test
-          example_01_compile_time example_02_runtime example_03_interop
+          example_01_unit_symbols example_02_http_request example_03_runtime_dispatch
 
       - name: Run examples
         run: |
-          xmake run example_01_compile_time
-          xmake run example_02_runtime
-          xmake run example_03_interop
+          xmake run example_01_unit_symbols
+          xmake run example_02_http_request
+          xmake run example_03_runtime_dispatch
 
       - name: Test
         run: xmake test -y
@@ -184,9 +184,9 @@ jobs:
 
       - name: Run examples
         run: |
-          ./build/example_01_compile_time
-          ./build/example_02_runtime
-          ./build/example_03_interop
+          ./build/example_01_unit_symbols
+          ./build/example_02_http_request
+          ./build/example_03_runtime_dispatch
 
       - name: Install
         run: cmake --install build

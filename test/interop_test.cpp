@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 0329-at
+//
+/// @file interop_test.cpp
+/// @brief Concatenation, comparisons, swap, hashing and formatting.
+
+#include <fixed_string.hpp>
+
+#include <gtest/gtest.h>
+
+#include <functional>
+#include <sstream>
+#include <string_view>
+#include <type_traits>
+#include <version>
+
+#if defined(__cpp_lib_format)
+#include <format>
+#endif
+
+namespace {
+
+using fxstr::fixed_string;
+
+// ---------- Concatenation ----------
+constexpr fixed_string lhs = "abc";
+constexpr fixed_string rhs = "de";
+
+static_assert((lhs + rhs) == "abcde");
+static_assert((lhs + rhs).size == 5);
+static_assert((lhs + '!') == "abc!");
+static_assert(('!' + lhs) == "!abc");
+static_assert((lhs + "de") == "abcde");
+static_assert(("ab" + lhs) == "ababc");
+
+TEST(Interop, Concatenation) {
+    constexpr fixed_string first = "GET ";
+    constexpr fixed_string second = "/index";
+    EXPECT_EQ((first + second).view(), "GET /index");
+    EXPECT_EQ((first + '?').view(), "GET ?");
+}
+
+// ---------- Comparisons ----------
+constexpr fixed_string short_word = "abc";
+constexpr fixed_string long_word = "abcd";
+
+static_assert(short_word == short_word);
+static_assert(short_word != long_word);
+static_assert(short_word < long_word);
+static_assert(long_word > short_word);
+static_assert(short_word == "abc");
+static_assert(short_word != "abd");
+static_assert((short_word <=> "abc") == 0);
+static_assert((short_word <=> "abd") < 0);
+
+TEST(Interop, Comparison) {
+    constexpr fixed_string expected = "abc";
+    EXPECT_EQ(short_word, expected);
+    EXPECT_LT(short_word, long_word);
+}
+
+// ---------- swap ----------
+TEST(Interop, Swap) {
+    fixed_string<3> first = "abc";
+    fixed_string<3> second = "xyz";
+
+    first.swap(second);
+    EXPECT_EQ(first.view(), "xyz");
+    EXPECT_EQ(second.view(), "abc");
+
+    fxstr::swap(first, second);
+    EXPECT_EQ(first.view(), "abc");
+    EXPECT_EQ(second.view(), "xyz");
+}
+
+// ---------- Hash ----------
+TEST(Interop, HashMatchesStringView) {
+    constexpr fixed_string word = "hash";
+    using hasher = std::hash<fixed_string<4>>;
+
+    EXPECT_EQ(hasher{}(word), std::hash<std::string_view>{}(word.view()));
+    EXPECT_EQ(hasher{}(word), hasher{}(fixed_string<4>("hash")));
+}
+
+// ---------- Formatting ----------
+TEST(Interop, StreamOutput) {
+    constexpr fixed_string word = "stream";
+    std::ostringstream out;
+    out << word;
+    EXPECT_EQ(out.str(), "stream");
+}
+
+#if defined(__cpp_lib_format)
+TEST(Interop, Formatting) {
+    constexpr fixed_string word = "fmt";
+
+    EXPECT_EQ(std::format("{}", word), "fmt");
+    EXPECT_EQ(std::format("{:>6}", word), "   fmt");
+    EXPECT_EQ(std::format("{:*^7}", word), "**fmt**");
+}
+#endif
+
+// ---------- Structural type ----------
+template <fixed_string Name, int Id>
+struct board {};
+
+using cpu = board<"cpu", 1>;
+using gpu = board<"gpu", 2>;
+
+static_assert(!std::is_same_v<cpu, gpu>);
+static_assert(std::is_same_v<cpu, board<"cpu", 1>>);
+
+}  // namespace
