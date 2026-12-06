@@ -2,38 +2,45 @@
 
 [![CI](https://github.com/0329-at/fxstr/actions/workflows/ci.yml/badge.svg)](https://github.com/0329-at/fxstr/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/0329-at/fxstr)](https://github.com/0329-at/fxstr/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](#环境要求)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [English](README.md) | **简体中文**
 
-`fxstr` 是一个零依赖的 C++20 头文件库。
-`fxstr` 可以直接作为非类型模板参数传递，接口遵循[P3094R6](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p3094r6.html)（`std::basic_fixed_string`）。
+一个只需要一个头文件、只依赖标准库的 C++20 定长字符串。长度是类型的一部分，因此字符串
+可以作为非类型模板参数，在编译期完成校验。
 
 ```cpp
 #include <fixed_string.hpp>
 
-// 地址是模板参数，检查在编译期完成。
 template <fxstr::fixed_string Address>
-consteval bool is_valid_ipv4() {
-    unsigned dots = 0, digits = 0, octet = 0;
-    for (char c : Address) {
+consteval bool is_valid_ipv4()
+{
+    std::size_t parts = 0;
+    std::size_t digits = 0;
+    unsigned value = 0;
+
+    for (char c : Address.view()) {
         if (c == '.') {
-            if (digits == 0 || octet > 255) return false;
-            octet = 0, digits = 0, ++dots;
+            if (digits == 0 || value > 255) return false;
+            ++parts;
+            digits = 0;
+            value = 0;
         } else if (c >= '0' && c <= '9') {
-            if (++digits > 3) return false;
-            octet = octet * 10 + static_cast<unsigned>(c - '0');
+            if (digits == 3) return false;                  // 超过三位数字
+            if (digits != 0 && value == 0) return false;    // 前导零
+            value = value * 10 + static_cast<unsigned>(c - '0');
+            ++digits;
         } else {
             return false;
         }
     }
-    return dots == 3 && digits > 0 && octet <= 255;
+    return parts == 3 && digits != 0 && value <= 255;
 }
 
-constexpr fxstr::fixed_string dns = "10.0.0.1";   // fxstr::fixed_string<8>，长度自动推导
+constexpr auto dns = "10.0.0.1";
 static_assert(is_valid_ipv4<dns>());
 static_assert(!is_valid_ipv4<"192.168.1.256">());
+static_assert(!is_valid_ipv4<"192.168.01.1">());
 ```
 
 ## 目录
@@ -41,303 +48,228 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 - [环境要求](#环境要求)
 - [安装](#安装)
 - [用法](#用法)
-- [配置](#配置)
 - [API](#api)
+- [配置](#配置)
+- [编译期语义](#编译期语义)
 - [从源码构建](#从源码构建)
+- [测试](#测试)
 - [与 P3094R6 的差异](#与-p3094r6-的差异)
 - [项目结构](#项目结构)
-- [许可](#许可)
+- [许可证](#许可证)
 
 ## 环境要求
 
-编译器最低版本要求：
+长度由初始化表达式推导（`fxstr::fixed_string s = "abc";`），依赖别名模板的类模板实参
+推导（P1814R0）。首个实现该特性的版本即最低要求：
 
-| 编译器 | 最低版本 | 备注 |
-| --- | --- | --- |
-| GCC | 13.1 | `<format>` 自 13.1 起可用，可选 |
-| Clang | 19.1 | `<format>` 需要 libc++ 17 或更新 |
-| MSVC | 19.27（VS 2019 16.7） | 使用 `/std:c++20` |
-| Apple Clang | 17.0（Xcode 16.3） | `<format>` 取决于 Xcode SDK |
+| 编译器      | 最低版本 |
+| ----------- | -------- |
+| GCC         | 13.1 |
+| Clang       | 19.1 |
+| MSVC        | 19.27（VS 2019 16.7） |
+| Apple Clang | 17.0（Xcode 16.3） |
 
-`<format>` 与 `std::from_range` 都是可选的：头文件用宏检测
+`std::format` 支持是可选的：标准库提供 `<format>` 时启用（GCC 13、libc++ 17、MSVC
+19.30），否则不声明格式化特化。
 
-异常同样可选，可以用 `-fno-exceptions`（MSVC `/EHs-c-`）编译，此时 `at()`终止程序而不是抛异常。
-
-构建测试与示例需要 [xmake](https://xmake.io) 2.9 或更新版本。编译器配置阶段会直接
-失败并给出提示：
-
-```text
-error: fxstr requires C++20 with alias-template CTAD (GCC 13+, Clang 19+, MSVC 19.27+)
-```
-
-CI 会在 GCC、Clang（Linux 与 macOS）和 MSVC 上构建并运行自测，覆盖最低编译器版本、
-`-fno-exceptions` 构建以及 ASan/UBSan 构建。
+配置阶段会运行一段探测代码，编译器低于上表时直接报错并给出提示。
 
 ## 安装
 
-### 头文件
+### 直接复制头文件
 
-```bash
-git clone https://github.com/0329-at/fxstr.git
-cp fxstr/include/fixed_string.hpp your_project/include/
+```cpp
+// 把 path/to/fxstr/include 加入包含路径，然后：
+#include <fixed_string.hpp>
 ```
 
 ### xmake
 
 ```lua
-add_includedirs("path/to/fxstr/include")
-```
-
-已安装的前缀目录用法相同：
-
-```bash
-xmake install -y -o /your/prefix
-```
-
-```lua
-add_includedirs("/your/prefix/include")
+add_includedirs("path/to/fxstr/include", { public = true })
 ```
 
 ### CMake
 
-FetchContent：
-
 ```cmake
 include(FetchContent)
-
-FetchContent_Declare(
-    fxstr
+FetchContent_Declare(fxstr
     GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG        v1.0.0)
-
+    GIT_TAG v1.0.0)
 FetchContent_MakeAvailable(fxstr)
 
-target_link_libraries(my_app PRIVATE fxstr::fxstr)
+target_link_libraries(app PRIVATE fxstr::fxstr)
 ```
 
 已安装的包：
 
-```bash
-cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/your/prefix
-cmake --install build
-```
-
 ```cmake
 find_package(fxstr 1.0 CONFIG REQUIRED)
-target_link_libraries(my_app PRIVATE fxstr::fxstr)
+target_link_libraries(app PRIVATE fxstr::fxstr)
 ```
 
-安装时还会生成 `fxstr.pc`：
+### vcpkg（overlay port）
 
 ```bash
-g++ -std=c++20 $(pkg-config --cflags fxstr) main.cpp
+vcpkg install fxstr --overlay-ports=ports
 ```
 
-### vcpkg
-
-仓库自带 overlay port，不需要等待注册表更新：
+### pkg-config
 
 ```bash
-git clone https://github.com/0329-at/fxstr.git
-vcpkg install fxstr --overlay-ports=./fxstr/ports
-```
-
-之后 `find_package(fxstr CONFIG REQUIRED)` 会解析到已安装的包。
-
-### 编译参数
-
-```bash
-g++ -std=c++20 -Ipath/to/fxstr/include main.cpp
+c++ -std=c++20 app.cpp $(pkg-config --cflags fxstr)
 ```
 
 ## 用法
 
-```cpp
-#include <fixed_string.hpp>
-
-#include <format>
-#include <iostream>
-#include <string_view>
-#include <unordered_map>
-
-int main() {
-    // 1. 长度由字面量推导：fixed_string<4>。
-    constexpr fxstr::fixed_string protocol = "HTTP";
-
-    // 2. 拼接结果的长度同样保留在类型里：fixed_string<11>。
-    constexpr auto header = protocol + "/1.1 " + "OK";
-    static_assert(header == "HTTP/1.1 OK");
-
-    // 3. 子串也在编译期完成。
-    static_assert(header.substr<9, 2>() == "OK");
-
-    // 4. 运行期互操作：string_view、格式化与哈希容器。
-    std::string_view view = header;
-    std::unordered_map<fxstr::fixed_string<11>, int> counters;
-    ++counters[header];
-
-    std::cout << std::format("{} | {} | view={} | count={}\n", header, header.size(), view,
-                             counters.at(header));
-}
-```
-
-```text
-HTTP/1.1 OK | 11 | view=HTTP/1.1 OK | count=1
-```
-
-字面量构造、比较与拼接遵循 P3094R6 的约定是 `consteval`，只在编译期求值。
-运行期代码可以拷贝编译期常量，或者用迭代器区间构造：
+类型不可变：长度固定，字节内容是字符加一个结尾的 `'\0'`，每次拷贝互相独立。
 
 ```cpp
-constexpr fxstr::fixed_string method = "GET";    // 常量表达式
-fxstr::fixed_string<3> runtime_method = method;  // 拷贝常量
-std::string_view verb = "GET";
-fxstr::fixed_string<3> from_view(verb.begin(), verb.end());  // 运行期构造
-
-// fxstr::fixed_string<3> bad = "GET";           // 错误：运行期调用 consteval
-// runtime_method == "GET"                       // 错误：运行期调用 consteval 比较
-if (runtime_method.view() == "GET") { /* ... */ } // 改用 std::string_view 比较
+constexpr fxstr::fixed_string method = "GET";
+constexpr fxstr::fixed_string path = "/users/42";
+constexpr auto request_line = method + ' ' + path;
+static_assert(request_line == "GET /users/42");
 ```
 
-## 配置
-
-默认不需要定义任何宏。可用选项：
-
-| 宏 | 默认值 | 作用 |
-| --- | --- | --- |
-| `FXSTR_ASSERT(condition)` | `assert(condition)` | 调试构建中前置条件失败时调用的处理函数 |
-| `FXSTR_NO_CHECKS` | 未定义 | 去掉契约检查；违反前置条件是未定义行为 |
+任何 `fixed_string` 都可以作为非类型模板参数：
 
 ```cpp
-// Release 构建，去掉契约检查。
-#define FXSTR_NO_CHECKS
-#include <fixed_string.hpp>
+template <fxstr::fixed_string Symbol, int Scale>
+struct unit {
+    static constexpr auto symbol = Symbol;
+    static constexpr int scale = Scale;
+};
+
+using kilometre = unit<"km", 1000>;
+static_assert(kilometre::symbol == "km");
 ```
 
+运行时才确定的字符串使用迭代器对或字符包构造，因为字面量构造函数是 `consteval`：
+
 ```cpp
-// 复用工程已有的断言处理函数。
-#define FXSTR_ASSERT(c) my_assert(c)
-#include <fixed_string.hpp>
+std::string_view input = "runtime";
+fxstr::fixed_string<7> text(input.begin(), input.end());
 ```
 
-常量求值期间违反前置条件会变成编译错误，运行期则直接终止。版本信息既提供宏，也提供
-`std::string_view`：
+查找与切片与 `std::string_view` 一致：
 
 ```cpp
-static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 0);
-std::cout << fxstr::version;   // "1.0.0"
+constexpr fxstr::fixed_string url = "https://example.com/index.html";
+
+static_assert(url.starts_with("https://"));
+static_assert(url.ends_with(".html"));
+static_assert(url.find("example") == 8);
+static_assert(url.substr<8, 7>() == "example");
+```
+
+格式化复用 `std::string_view` 的格式化器，宽度和对齐可直接使用：
+
+```cpp
+std::string line = std::format("{:>8}", fxstr::fixed_string{"fxstr"});
 ```
 
 ## API
 
-| 类别 | 成员 |
-| --- | --- |
-| 类型 | `basic_fixed_string<CharT, N>`，以及别名 `fixed_string<N>`、`fixed_u8string<N>`、`fixed_u16string<N>`、`fixed_u32string<N>`、`fixed_wstring<N>` |
-| 构造 | 字符串字面量（`consteval`）、逐字符传入（`'a', 'b', 'c'`）、迭代器区间、`std::from_range`、拷贝 |
-| 容量 | `size()`、`length()`、`max_size()`、`empty()`；同样的值也可作为 `decltype(s)::size` 使用 |
-| 元素访问 | `operator[]`、`at()`、`front()`、`back()` |
-| 迭代 | `begin()`、`end()`、`cbegin()`、`cend()`、`rbegin()`、`rend()`、`crbegin()`、`crend()` |
-| 转换 | `c_str()`、`data()`、`view()`、隐式转换为 `std::string_view` |
-| 子串 | `substr<Pos, Count = N - Pos>()` |
-| 查找 | `starts_with`、`ends_with`、`contains`、`find`、`rfind`、`compare`、`npos` |
-| 拼接 | `fixed + fixed`、`fixed + char`、`char + fixed`、`fixed + literal`、`literal + fixed` |
-| 比较 | `==`、`!=`、`<`、`<=`、`>`、`>=`、`<=>`，支持 `fixed_string` 之间以及与字面量比较 |
-| 流输出 | `operator<<` |
-| 哈希 | `std::hash` 特化，结果与 `std::hash<std::string_view>` 相同 |
-| 格式化 | 有 `<format>` 时的 `std::formatter` 特化 |
+| 分组   | 成员 |
+| ------ | ---- |
+| 类型   | `basic_fixed_string<CharT, N>`、`fixed_string<N>`、`fixed_u8string<N>`、`fixed_u16string<N>`、`fixed_u32string<N>`、`fixed_wstring<N>` |
+| 构造   | 字符包、`consteval` 字面量、迭代器对、`std::from_range`、拷贝 |
+| 容量   | `size`、`length`、`max_size`（整型常量）、`empty` |
+| 元素   | `operator[]`、`at`、`front`、`back`、`data`、`c_str` |
+| 迭代器 | `begin`、`end`、`cbegin`、`cend`、`rbegin`、`rend`、`crbegin`、`crend` |
+| 操作   | `substr<Pos, Count>`、`swap` |
+| 查找   | `starts_with`、`ends_with`、`contains`、`find`、`rfind`、`compare`、`npos` |
+| 转换   | `view`、隐式转换为 `std::basic_string_view` |
+| 比较   | 字符串之间的 `==`、`<=>`；与字面量的 `consteval` `==`、`<=>` |
+| 哈希   | `std::hash` 特化 |
+| 格式化 | `std::formatter` 特化、`operator<<` |
 
-查找函数是对 P3094R6 的唯一扩展，其余接口遵循提案。
+`substr` 和查找函数是扩展，其余接口遵循 P3094R6。
 
-### 编译期属性
+## 配置
 
-```cpp
-constexpr fxstr::fixed_string s = "abc";
-static_assert(s.size() == 3);          // size 是编译期常量
-static_assert(s.size == 3);            // 也可以当值使用
-static_assert(!s.empty());
-static_assert(s[0] == 'a');
+| 宏 | 默认值 | 作用 |
+| -- | ------ | ---- |
+| `FXSTR_ASSERT` | `assert` | 运行时前置条件失败时调用。 |
+| `FXSTR_NO_CHECKS` | 未定义 | 完全去掉检查，前置条件失败变成未定义行为。 |
 
-static_assert(std::is_standard_layout_v<decltype(s)>);
-static_assert(std::is_trivially_copyable_v<decltype(s)>);
-static_assert(sizeof(s) == 4);         // 3 个字符加结尾 '\0'
-```
+不要求异常支持：启用异常时 `at` 抛出 `std::out_of_range`，否则调用 `std::abort()`。
+常量求值期间违反前置条件是编译错误，运行期则终止进程。
 
-### 查找
-
-查找接口对应 `std::string_view`，没有匹配时返回 `npos`：
+版本号既可用于预处理器，也可作为常量使用：
 
 ```cpp
-constexpr fxstr::fixed_string path = "/index.html";
-
-static_assert(path.starts_with('/'));
-static_assert(path.ends_with(".html"));
-static_assert(path.contains("index"));
-static_assert(path.find('.') == 6);
-static_assert(path.rfind('.') == 6);
-static_assert(path.find("data") == fxstr::fixed_string<11>::npos);
+static_assert(FXSTR_VERSION_MAJOR == 1);
+static_assert(FXSTR_VERSION_MINOR == 0);
+static_assert(fxstr::version == "1.0.0");
 ```
 
-### 作为非类型模板参数
+## 编译期语义
+
+与 P3094R6 一致，字面量构造函数和接收字面量的运算符都是 `consteval`，因此不能在运行期
+用字面量构造 `fixed_string`：
 
 ```cpp
-template <fxstr::fixed_string Command>
-constexpr int parse() {
-    if constexpr (Command == "start") return 1;
-    else if constexpr (Command == "stop") return 2;
-    else return 0;
-}
-
-static_assert(parse<"start">() == 1);
+fxstr::fixed_string<3> a{"abc"};              // 错误：运行期调用 consteval
+fxstr::fixed_string<3> b("abc");              // 错误：没有匹配的构造函数
+fxstr::fixed_string<3> c(std::string_view{"abc"}.begin(), ...);  // 可以：迭代器对
 ```
+
+与字面量的比较、拼接同理；运行期请通过 `view()` 或与另一个 `constexpr` 字符串比较。
 
 ## 从源码构建
 
 ```bash
-# 显式指定工具链（gcc、clang、msvc 或 mingw）。
-xmake f -c -y --toolchain=gcc
-
-# 自测与示例是可选目标。
-xmake build -y fxstr_test example_01_compile_time example_02_runtime example_03_interop
-xmake run fxstr_test
-xmake run example_01_compile_time
-
-# 或者通过 xmake 的测试运行器执行。
-xmake test -y
+xmake f -y                        # Windows 无 MSVC 时用 xmake f -p mingw -y
+xmake build fxstr_test example_01_unit_symbols example_02_http_request example_03_runtime_dispatch
+xmake run example_02_http_request
+xmake test
 ```
 
-CMake 构建提供同样的示例：
+示例也可以用 CMake 构建：
 
 ```bash
 cmake -S . -B build -DFXSTR_BUILD_EXAMPLES=ON
 cmake --build build
+./build/example_01_unit_symbols
 ```
+
+## 测试
+
+测试使用 GoogleTest，由 xmake 自动安装：
+
+```bash
+xmake test
+xmake run fxstr_test --gtest_filter='Search.*'
+```
+
+| 文件 | 覆盖内容 |
+| ---- | -------- |
+| `test/construction_test.cpp` | 构造函数、推导指引、版本宏 |
+| `test/access_test.cpp` | 容量、元素访问、迭代器、子串 |
+| `test/search_test.cpp` | `starts_with`、`ends_with`、`contains`、`find`、`rfind`、`compare` |
+| `test/interop_test.cpp` | 拼接、比较、`swap`、哈希、格式化 |
 
 ## 与 P3094R6 的差异
 
-| 主题 | fxstr | P3094R6 |
-| --- | --- | --- |
-| 字面量构造、比较、拼接 | `consteval` | `consteval` |
-| 子串 | 提供 `substr<Pos, Count>()` | 未提供 |
-| 查找 | 提供 `starts_with`、`ends_with`、`contains`、`find`、`rfind`、`compare`、`npos` | 未提供 |
-| `<format>` 支持 | 由特性宏守护 | 始终可用 |
+| 特性 | fxstr | P3094R6 |
+| ---- | ----- | ------- |
+| `substr<Pos, Count>` | 提供 | 不提供 |
+| 查找函数 | 提供 | 不提供 |
+| 字面量构造函数与字面量运算符 | `consteval` | `consteval` |
+| 别名模板 CTAD | 必需 | 必需 |
 
 ## 项目结构
 
-```text
-.
-├── include/fixed_string.hpp    # 库本体（单头文件）
-├── test/main.cpp               # 自测：编译期与运行期检查
-├── examples/                   # 示例程序
-├── ci/                         # CI 使用的头文件检查与消费方工程
-├── cmake/                      # CMake 包配置与 pkg-config 模板
-├── ports/fxstr/                # vcpkg overlay port
-├── CMakeLists.txt              # 供 FetchContent 使用的 CMake INTERFACE 目标
-├── xmake.lua                   # 构建系统：库、测试、示例
-├── CHANGELOG.md
-├── LICENSE
-└── COPYRIGHT
+```
+include/fixed_string.hpp   库本身
+test/                      GoogleTest 测试套件
+examples/                  单位符号、HTTP 请求行、运行期分发
+ci/                        编译检查与 CMake 消费者
+cmake/                     包配置与 pkg-config 模板
+ports/fxstr/               vcpkg overlay port
 ```
 
-## 许可
+## 许可证
 
-MIT，见 [LICENSE](LICENSE)。Copyright (c) 2026 0329-at。
+MIT，见 [LICENSE](LICENSE)。

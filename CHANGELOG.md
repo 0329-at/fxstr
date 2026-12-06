@@ -4,6 +4,27 @@ All notable changes to fxstr are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The iterator-pair constructor accepts single-pass input iterators again: the length is
+  now verified while copying instead of being measured with `std::distance`, so the input
+  is traversed exactly once.
+- `std::from_range` construction no longer requires a sized range; any `input_range` of
+  the right character type is accepted.
+
+### Added
+
+- GoogleTest suite under `test/` (construction, element access, searching, interop),
+  installed by xmake; the examples are now unit symbols, an HTTP request line parser and a
+  runtime dispatch table.
+
+### Changed
+
+- README and README.zh-CN.md rewritten with the same structure, wording and verified
+  output.
+
 ## [1.0.0] - 2026-12-06
 
 ### Added
