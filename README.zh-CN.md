@@ -113,7 +113,7 @@ add_includedirs("path/to/fxstr/include", { public = true })
 include(FetchContent)
 FetchContent_Declare(fxstr
     GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG v1.0.0)
+    GIT_TAG v1.0.1)
 FetchContent_MakeAvailable(fxstr)
 
 target_link_libraries(app PRIVATE fxstr::fxstr)

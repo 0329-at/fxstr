@@ -1,6 +1,6 @@
 {
   "name": "fxstr",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-dependency, header-only fixed-capacity string for C++20, following the P3094R6 interface.",
   "homepage": "https://github.com/0329-at/fxstr",
   "license": "MIT"
