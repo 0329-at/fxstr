@@ -155,25 +155,31 @@ public:
         }
     }
 
-    // From an iterator/sentinel pair.
+    // From an iterator/sentinel pair. The count is verified while copying, so single-pass
+    // input iterators are accepted and the input is traversed only once.
     template <std::input_iterator It, std::sentinel_for<It> S>
         requires std::same_as<std::iter_value_t<It>, CharT>
     constexpr basic_fixed_string(It begin, S end) {
-        detail::expects(std::distance(begin, end) == static_cast<difference_type>(N));
-        for (auto it = data_; begin != end; ++begin, ++it) {
-            *it = *begin;
+        auto out = data_;
+        for (; begin != end; ++begin) {
+            detail::expects(out != data_ + N);
+            *out++ = *begin;
         }
+        detail::expects(out == data_ + N);
     }
 
     // From a range (C++23 std::from_range; not declared when the library lacks it).
+    // Any input range is accepted, sized or not: the count is checked while copying.
 #if defined(__cpp_lib_containers_ranges)
     template <std::ranges::input_range R>
         requires std::same_as<std::ranges::range_value_t<R>, CharT>
     constexpr basic_fixed_string(std::from_range_t, R&& range) {
-        detail::expects(std::ranges::size(range) == N);
-        for (auto it = data_; auto&& value : std::forward<R>(range)) {
-            *it++ = std::forward<decltype(value)>(value);
+        auto out = data_;
+        for (auto&& value : std::forward<R>(range)) {
+            detail::expects(out != data_ + N);
+            *out++ = value;
         }
+        detail::expects(out == data_ + N);
     }
 #endif
 
