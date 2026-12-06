@@ -158,7 +158,7 @@ jobs:
       - name: Build and test
         run: |
           xmake build -y fxstr_test
-          xmake test -y
+          xmake test -y -v
 
   # The header must compile without the hosted standard library: no <ostream>, no
   # <stdexcept>, at() deleted (see the proposal's freestanding-deleted note).
