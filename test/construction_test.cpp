@@ -2,7 +2,7 @@
 // Copyright (c) 2026 0329-at
 //
 /// @file construction_test.cpp
-/// @brief Constructors, deduction guides and the version macros.
+/// @brief Constructors and deduction guides.
 
 #include <fixed_string.hpp>
 
@@ -18,18 +18,13 @@ namespace {
 
 using fxstr::fixed_string;
 
-static_assert(FXSTR_VERSION_MAJOR == 1);
-static_assert(FXSTR_VERSION_MINOR == 0);
-static_assert(FXSTR_VERSION_PATCH == 0);
-static_assert(fxstr::version == "1.0.0");
-
 // The length is deduced from the initializer (alias-template CTAD, P1814R0).
 constexpr fixed_string literal = "abc";
 static_assert(literal.size == 3);
 static_assert(literal.view() == "abc");
 
-// Character pack. MSVC 19.27 accepts alias-template CTAD from a literal but not
-// from a character pack, so the length is explicit there.
+// Per-character form. MSVC 19.27 accepts alias-template CTAD from a literal but not when
+// the characters are passed one by one, so the length is explicit there.
 #if defined(_MSC_VER)
 constexpr fixed_string<3> packed{'a', 'b', 'c'};
 #else
@@ -48,7 +43,7 @@ TEST(Construction, FromLiteral) {
     EXPECT_STREQ(text.c_str(), "fixed");
 }
 
-TEST(Construction, FromCharacterPack) {
+TEST(Construction, FromCharacters) {
 #if defined(_MSC_VER)
     constexpr fixed_string<2> text{'o', 'k'};
 #else

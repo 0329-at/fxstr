@@ -23,7 +23,12 @@ All notable changes to fxstr are documented here. The format follows
 ### Changed
 
 - README and README.zh-CN.md rewritten with the same structure, wording and verified
-  output.
+  output; the API section now documents every member in the style of cppreference.
+
+### Removed
+
+- The `FXSTR_VERSION*` macros and `fxstr::version`. The project version lives in
+  `xmake.lua` and `CMakeLists.txt` only.
 
 ## [1.0.0] - 2026-12-06
 

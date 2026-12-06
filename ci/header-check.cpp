@@ -6,9 +6,6 @@
 // written out. <format> may be missing there, so only the C++20 core is exercised.
 #include <fixed_string.hpp>
 
-static_assert(FXSTR_VERSION_MAJOR == 1 && FXSTR_VERSION_MINOR == 0);
-static_assert(fxstr::version == "1.0.0");
-
 constexpr fxstr::fixed_string small = "abc";
 static_assert(small.size() == 3);
 static_assert(small.view() == "abc");

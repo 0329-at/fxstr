@@ -11,12 +11,6 @@
 // proposal specifies.
 #pragma once
 
-// Library version. Keep in sync with CMakeLists.txt and xmake.lua (checks live in the test).
-#define FXSTR_VERSION_MAJOR 1
-#define FXSTR_VERSION_MINOR 0
-#define FXSTR_VERSION_PATCH 0
-#define FXSTR_VERSION "1.0.0"
-
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -93,9 +87,6 @@ constexpr void expects([[maybe_unused]] bool condition) {
 #endif
 
 }  // namespace detail
-
-// Version of this header as a string_view, for runtime reporting.
-inline constexpr std::string_view version = FXSTR_VERSION;
 
 /**
  * @brief Fixed-capacity string with the size encoded in the type.

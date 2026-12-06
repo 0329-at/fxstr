@@ -10,42 +10,10 @@ add_rules("plugin.compile_commands.autoupdate")
 set_warnings("all", "everything")
 set_languages("c++20")
 
--- GoogleTest for the test suite. The package definition below is local because it
--- prefers mirrors that are reachable from networks where github.com is slow; the
--- official URL stays as the last fallback (for CI runners and other fast networks).
-package("gtest")
-    set_homepage("https://github.com/google/googletest")
-    set_description("Google Testing and Mocking Framework.")
-    set_license("BSD-3-Clause")
-
-    local archive = "https://github.com/google/googletest/archive/refs/tags/v$(version).zip"
-    add_urls("https://ghfast.top/" .. archive, { alias = "ghfast" })
-    add_urls("https://gh-proxy.com/" .. archive, { alias = "gh-proxy" })
-    add_urls(archive, { alias = "github" })
-    add_versions("1.17.0", "40d4ec942217dcc84a9ebe2a68584ada7d4a33a8ee958755763278ea1c5e18ff")
-
-    add_configs("main", { description = "Link the gtest_main entry point.",
-                          default = false, type = "boolean" })
-
-    on_load(function (package)
-        package:add("links", "gtest")
-        if package:config("main") then
-            package:add("links", "gtest_main")
-        end
-    end)
-
-    on_install(function (package)
-        local configs = {
-            "-DBUILD_GMOCK=OFF",
-            "-DINSTALL_GTEST=ON",
-            "-DCMAKE_BUILD_TYPE=" .. (package:is_debug() and "Debug" or "Release"),
-            "-DBUILD_SHARED_LIBS=" .. (package:config("shared") and "ON" or "OFF"),
-        }
-        import("package.tools.cmake").install(package, configs)
-    end)
-package_end()
-
-add_requires("gtest 1.17.0", {configs = {main = false}})
+-- GoogleTest for the test suite. The package itself comes from xmake-repo (or from a
+-- local xrepo install directory such as F:\xrepo_install listed in pkg_searchdirs), so
+-- no download configuration is needed here.
+add_requires("gtest 1.17.0")
 
 -- The library requires C++20 plus alias-template CTAD (P1814R0), which is what lets
 -- `fxstr::fixed_string name = "abc";` deduce the length. The probe below fails the

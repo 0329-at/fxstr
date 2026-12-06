@@ -7,28 +7,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  version:
-    name: version consistency
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Check that every version reference matches the header
-        run: |
-          header=$(sed -n 's/^#define FXSTR_VERSION "\(.*\)"/\1/p' include/fixed_string.hpp)
-          minor=$(sed -n 's/^#define FXSTR_VERSION_MINOR \([0-9]*\)/\1/p' include/fixed_string.hpp)
-          short=$(echo "$header" | cut -d. -f1-2)
-          echo "header: $header (minor $minor, short $short)"
-          grep -q "set_version(\"$header\")" xmake.lua
-          grep -q "project(fxstr VERSION $header " CMakeLists.txt
-          grep -q "\"version\": \"$header\"" ports/fxstr/vcpkg.json
-          grep -q "find_package(fxstr $short CONFIG REQUIRED)" ci/cmake-consumer/CMakeLists.txt
-          grep -q "pkg-config --modversion fxstr)\" = \"$header\"" .github/workflows/ci.yml
-          grep -q "FXSTR_VERSION_MINOR == $minor" test/construction_test.cpp
-          grep -q "fxstr::version == \"$header\"" test/construction_test.cpp
-          grep -q "GIT_TAG[[:space:]]*v$header" README.md README.zh-CN.md
-          echo "all version references match"
-
   build:
     name: ${{ matrix.os }} / ${{ matrix.cxx }}
     runs-on: ${{ matrix.os }}
@@ -200,6 +178,6 @@ jobs:
       - name: Build a consumer with pkg-config
         run: |
           export PKG_CONFIG_PATH="$PWD/install/lib/pkgconfig"
-          test "$(pkg-config --modversion fxstr)" = "1.0.0"
+          pkg-config --exists fxstr
           g++ -std=c++20 $(pkg-config --cflags fxstr) ci/cmake-consumer/main.cpp -o pkg-consumer
           ./pkg-consumer

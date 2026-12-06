@@ -13,12 +13,10 @@ consteval int exit_code() {
 }
 
 int main() {
-    static_assert(fxstr::version == "1.0.0");
     static_assert(exit_code<"ok">() == 0);
     static_assert(exit_code<"fail">() == 1);
 
     constexpr fxstr::fixed_string greeting = "hello, fxstr";
-    std::printf("%s (%.*s)\n", greeting.c_str(), static_cast<int>(fxstr::version.size()),
-                fxstr::version.data());
+    std::printf("%s\n", greeting.c_str());
     return 0;
 }
