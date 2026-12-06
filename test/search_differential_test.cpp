@@ -29,6 +29,9 @@ std::string random_text(std::uint32_t& state, std::size_t length) {
     return text;
 }
 
+// compare() only promises the sign of the result, not its magnitude.
+constexpr int sign_of(int value) { return (value > 0) - (value < 0); }
+
 template <std::size_t N>
 void check_against_string_view(const std::string& text, int sample) {
     const fxstr::fixed_string<N> actual(text.begin(), text.end());
@@ -53,7 +56,9 @@ void check_against_string_view(const std::string& text, int sample) {
                 << "sample " << sample << " ends_with('" << needle << "') on '" << text << "'";
             EXPECT_EQ(actual.contains(needle), expected.find(needle) != std::string_view::npos)
                 << "sample " << sample << " contains('" << needle << "') on '" << text << "'";
-            EXPECT_EQ(actual.compare(needle), expected.compare(needle))
+            // compare only has to return a negative value, zero or a positive value; the
+            // magnitude is unspecified, so compare the signs and not the exact numbers.
+            EXPECT_EQ(sign_of(actual.compare(needle)), sign_of(expected.compare(needle)))
                 << "sample " << sample << " compare('" << needle << "') on '" << text << "'";
         }
     }
