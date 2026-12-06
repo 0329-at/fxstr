@@ -7,6 +7,8 @@
 // and the searching helpers (starts_with, ends_with, contains, find, rfind, compare).
 // from_range construction and the std::formatter specialization are guarded by feature-test
 // macros, so the header also builds with C++20 standard libraries that ship less than C++23.
+// Stream output and the std::out_of_range path of at() are hosted-only: a freestanding build
+// gets the rest of the class without <ostream> or <stdexcept>.
 // Literal construction, comparison and concatenation are consteval, exactly as the
 // proposal specifies.
 #pragma once
@@ -19,21 +21,31 @@
 #include <cstddef>
 #include <cstdlib>
 #include <iterator>
-#include <ostream>
 #include <ranges>
-#include <stdexcept>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 
+// The stream overload and at()'s std::out_of_range path are hosted features. In a
+// freestanding build the header declares neither, so the rest of the class is usable
+// without <ostream> or <stdexcept> (as in the P3094R6 freestanding requirements).
+#if __STDC_HOSTED__
+#include <ostream>
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+#include <stdexcept>
+#define FXSTR_HAS_OUT_OF_RANGE 1
+#endif
+#endif
+
 // <format> is optional: with a C++20 toolchain that does not ship it yet, the header
 // still provides everything else; only the std::formatter specialization is dropped.
-#if defined(__has_include)
+// A freestanding build skips it as well: the formatter is a hosted facility.
+#if __STDC_HOSTED__ && defined(__has_include)
 #if __has_include(<format>)
 #include <format>
 #define FXSTR_HAS_FORMAT 1
 #endif
-#else
+#elif __STDC_HOSTED__
 #include <format>
 #define FXSTR_HAS_FORMAT 1
 #endif
@@ -82,9 +94,25 @@ constexpr void expects([[maybe_unused]] bool condition) {
 // Runtime-only failure path for at(). It lives outside the constexpr function on
 // purpose: a throw inside a constexpr function makes GCC 11 + PIE emit a text
 // relocation against the exception's typeinfo, which the linker rejects.
-#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+#if defined(FXSTR_HAS_OUT_OF_RANGE)
 [[noreturn]] inline void throw_out_of_range() { throw std::out_of_range("basic_fixed_string::at"); }
 #endif
+
+// A false value that only fails when the enclosing template is instantiated. Used to
+// turn a misuse into one readable static_assert instead of a page of overload notes.
+template <typename>
+inline constexpr bool dependent_false = false;
+
+// Size of a range type when it is encoded in the type itself. Ranges without a static
+// size report `unknown`, so only statically known mismatches fail the assertion in the
+// from_range constructor; everything else is still checked while copying.
+inline constexpr std::size_t static_range_size_unknown = static_cast<std::size_t>(-1);
+
+template <typename Range>
+inline constexpr std::size_t static_range_size = static_range_size_unknown;
+
+template <typename CharT, std::size_t M>
+inline constexpr std::size_t static_range_size<std::array<CharT, M>> = M;
 
 }  // namespace detail
 
@@ -165,6 +193,11 @@ public:
     template <std::ranges::input_range R>
         requires std::same_as<std::ranges::range_value_t<R>, CharT>
     constexpr basic_fixed_string(std::from_range_t, R&& range) {
+        // A std::array carries its size in the type, so a mismatch is reported as a
+        // readable compile error instead of a runtime contract failure.
+        static constexpr std::size_t known_size = detail::static_range_size<std::remove_cvref_t<R>>;
+        static_assert(known_size == detail::static_range_size_unknown || known_size == N,
+                      "fxstr: the source array has a different size than the fixed_string");
         auto out = data_;
         for (auto&& value : std::forward<R>(range)) {
             detail::expects(out != data_ + N);
@@ -205,16 +238,22 @@ public:
         return data()[pos];
     }
 
+#if __STDC_HOSTED__
     [[nodiscard]] constexpr const_reference at(size_type pos) const {
         if (pos >= N) {
-#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+#if defined(FXSTR_HAS_OUT_OF_RANGE)
             detail::throw_out_of_range();
 #else
-            std::abort();  // exceptions are disabled: terminate instead of throwing
+            std::abort();  // exceptions disabled: terminate instead of throwing
 #endif
         }
         return data()[pos];
     }
+#else
+    // freestanding-deleted, as in P3094R6: at() reports std::out_of_range, and
+    // <stdexcept> is not available in a freestanding implementation.
+    constexpr const_reference at(size_type) const = delete;
+#endif
 
     [[nodiscard]] constexpr const_reference front() const {
         detail::expects(N != 0);
@@ -376,10 +415,36 @@ public:
     }
 
     // ---------- Stream output ----------
+#if __STDC_HOSTED__
     friend std::basic_ostream<CharT>& operator<<(std::basic_ostream<CharT>& os,
                                                  const basic_fixed_string& str) {
+        // The standard library defines character streams only for char and wchar_t; the
+        // assertion keeps the diagnostic to one line instead of a list of overloads.
+        static_assert(std::same_as<CharT, char> || std::same_as<CharT, wchar_t>,
+                      "fxstr: no standard character stream exists for this character type; "
+                      "convert the string to std::string or std::wstring first");
         return os << str.c_str();
     }
+
+#if defined(__cpp_char8_t)
+    template <typename C = CharT>
+        requires(std::same_as<C, char8_t> || std::same_as<C, char16_t> || std::same_as<C, char32_t>)
+#else
+    template <typename C = CharT>
+        requires(std::same_as<C, char16_t> || std::same_as<C, char32_t>)
+#endif
+    friend std::basic_ostream<char>& operator<<(std::basic_ostream<char>& os,
+                                                const basic_fixed_string&) {
+        // There is no basic_ostream<char8_t>, <char16_t> or <char32_t>, so the overload
+        // above can never match a wide string written to std::cout. Matching std::ostream
+        // here replaces the list of candidate operators with a single diagnostic.
+        static_assert(
+            detail::dependent_false<C>,
+            "fxstr: there is no standard character stream for char8_t, char16_t or "
+            "char32_t; convert the string with std::string(str.begin(), str.end()) first");
+        return os;
+    }
+#endif
 };
 
 // ---------- Deduction guides ----------
@@ -440,3 +505,4 @@ struct std::formatter<fxstr::basic_fixed_string<CharT, N>, CharT>
 
 #undef FXSTR_NODISCARD
 #undef FXSTR_HAS_FORMAT
+#undef FXSTR_HAS_OUT_OF_RANGE

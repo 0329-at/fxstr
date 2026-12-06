@@ -8,7 +8,18 @@ add_rules("mode.debug", "mode.release")
 add_rules("plugin.compile_commands.autoupdate")
 
 set_warnings("all", "everything")
-set_languages("c++20")
+
+-- The library targets C++20; the option lets CI build the tests and examples with a
+-- newer standard so that the guarded C++23 features (from_range, formatter) are
+-- exercised by a real compiler instead of only being compiled out.
+option("cxxstd")
+    set_default("c++20")
+    set_values("c++20", "c++23", "c++26")
+    set_showmenu(true)
+    set_description("C++ standard used to build the tests and the examples")
+option_end()
+
+set_languages(get_config("cxxstd"))
 
 -- GoogleTest for the test suite. The package itself comes from xmake-repo (or from a
 -- local xrepo install directory such as F:\xrepo_install listed in pkg_searchdirs), so
