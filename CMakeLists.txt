@@ -14,7 +14,7 @@ target_compile_features(fxstr INTERFACE cxx_std_20)
 # Opt-in examples, mirroring the xmake targets.
 option(FXSTR_BUILD_EXAMPLES "Build the fxstr examples" OFF)
 if(FXSTR_BUILD_EXAMPLES)
-    foreach(name 01_compile_time 02_runtime 03_interop)
+    foreach(name 01_unit_symbols 02_http_request 03_runtime_dispatch)
         add_executable(example_${name} examples/${name}.cpp)
         target_link_libraries(example_${name} PRIVATE fxstr::fxstr)
     endforeach()
