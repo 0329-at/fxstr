@@ -75,6 +75,10 @@ releases that implement it are the minimum:
 `<format>` (GCC 13, libc++ 17, MSVC 19.30); without it, the formatting specialization is
 simply not declared.
 
+MSVC 19.27 deduces the length from a string literal but not from a character pack
+(`fixed_string{'a', 'b'}`); pass the length explicitly there. Everywhere else the
+deduction works as written in the quick start.
+
 The configure step runs a small probe and stops with a readable message when the compiler
 is older than the table above.
 

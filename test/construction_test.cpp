@@ -28,8 +28,13 @@ constexpr fixed_string literal = "abc";
 static_assert(literal.size == 3);
 static_assert(literal.view() == "abc");
 
-// Character pack.
+// Character pack. MSVC 19.27 accepts alias-template CTAD from a literal but not
+// from a character pack, so the length is explicit there.
+#if defined(_MSC_VER)
+constexpr fixed_string<3> packed{'a', 'b', 'c'};
+#else
 constexpr fixed_string packed{'a', 'b', 'c'};
+#endif
 static_assert(packed == literal);
 
 // Empty string.
@@ -44,7 +49,11 @@ TEST(Construction, FromLiteral) {
 }
 
 TEST(Construction, FromCharacterPack) {
+#if defined(_MSC_VER)
+    constexpr fixed_string<2> text{'o', 'k'};
+#else
     constexpr fixed_string text{'o', 'k'};
+#endif
     EXPECT_EQ(text.view(), "ok");
 }
 
