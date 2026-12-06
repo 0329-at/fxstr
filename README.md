@@ -10,6 +10,10 @@ A fixed-capacity string for C++20 that fits in one header and uses only the stan
 library. The capacity is part of the type, so a string can be passed as a non-type template
 parameter and validated while the program is compiled.
 
+The class is also usable in a freestanding implementation from C++23 on: the header then
+includes neither `<ostream>` nor `<stdexcept>`, `at()` is deleted, and no stream or
+formatting support is declared.
+
 ```cpp
 #include <cstdint>
 #include <fixed_string.hpp>
@@ -83,6 +87,17 @@ the only option there; GCC and Clang deduce both forms.
 
 The configure step runs a small probe and stops with a readable message when the compiler
 is older than the table above.
+
+### Freestanding
+
+With `-ffreestanding` and C++23 the library builds without the hosted facilities; the
+standard library exposes `<string_view>` and friends to freestanding code from C++23 on.
+In that mode:
+
+- `at()` is deleted, as the proposal's `// freestanding-deleted` note requires;
+- the `operator<<` overload and the `std::formatter` specialization are not declared.
+
+`ci/freestanding-check.cpp` is compiled with `-ffreestanding` in CI to keep that promise.
 
 ## Installation
 
@@ -260,14 +275,14 @@ static_assert(fxstr::fixed_string<0>::empty);
 
 ```cpp
 constexpr const_reference operator[](size_type pos) const;
-constexpr const_reference at(size_type pos) const;
+constexpr const_reference at(size_type pos) const;   // freestanding-deleted
 constexpr const_reference front() const;
 constexpr const_reference back() const;
 ```
 
 - `operator[]` does not check; `pos < N` is a precondition.
-- `at` throws `std::out_of_range` when exceptions are enabled and calls `std::abort()`
-  otherwise. Either way the call is checked.
+- `at` throws `std::out_of_range` when exceptions are enabled, calls `std::abort()` when
+  they are disabled, and is deleted in a freestanding build.
 - `front` and `back` require a non-empty string.
 
 ```cpp
@@ -495,6 +510,12 @@ xmake run example_02_http_request
 xmake test
 ```
 
+`--cxxstd=c++23` (or `c++26`) switches the tests and the examples to another standard:
+
+```bash
+xmake f -y --cxxstd=c++23
+```
+
 The examples are also buildable with CMake:
 
 ```bash
@@ -517,7 +538,13 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | `test/construction_test.cpp` | constructors and deduction guides |
 | `test/access_test.cpp` | capacity, element access, iterators, substrings |
 | `test/search_test.cpp` | `starts_with`, `ends_with`, `contains`, `find`, `rfind`, `compare` |
+| `test/search_differential_test.cpp` | the search helpers checked against `std::string_view` on random input |
 | `test/interop_test.cpp` | concatenation, comparison, swap, hashing, formatting |
+| `test/spec_test.cpp` | the member types, capacity members and signatures required by P3094R6 |
+
+`test/negative/` is a small CMake project whose snippets are all misuses that must fail to
+compile; the configure step fails if one of them is accepted. `ci/freestanding-check.cpp`
+is compiled with `-ffreestanding` for the same reason.
 
 ## Differences from P3094R6
 
@@ -525,6 +552,11 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | ------- | ----- | ------- |
 | `substr<Pos, Count>` | provided | not provided |
 | Searching helpers | provided | not provided |
+| `npos` | provided | not provided |
+| Non-member `swap` (ADL) | provided | not provided |
+| Streams for `char8_t`, `char16_t`, `char32_t` | dedicated `static_assert` diagnostic | not provided |
+| Compile-time size check for `std::array` sources | provided | not provided |
+| Contract checks (`FXSTR_ASSERT`, `FXSTR_NO_CHECKS`) | provided, configurable | unspecified behaviour only |
 
 Literal construction, comparison and concatenation are `consteval` in both, and both
 require alias-template CTAD.
@@ -533,7 +565,7 @@ require alias-template CTAD.
 
 ```
 include/fixed_string.hpp   the library
-test/                      GoogleTest suite
+test/                      GoogleTest suite and the negative compile tests
 examples/                  unit symbols, HTTP request line, runtime dispatch
 ci/                        compile checks and the CMake consumer
 cmake/                     package configuration and pkg-config template

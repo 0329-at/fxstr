@@ -8,6 +8,9 @@
 
 一个只用标准库的单头文件 C++20 库，提供 P3094R6 的 `fixed_string` 接口。
 
+从 C++23 起，这个类也能在 freestanding 实现中使用：此时头文件不包含 `<ostream>` 和
+`<stdexcept>`，`at()` 被删除，也不声明任何流输出或格式化支持。
+
 ```cpp
 #include <cstdint>
 #include <fixed_string.hpp>
@@ -76,10 +79,18 @@ MSVC 19.27 能从字符串字面量推导长度，但逐个传入字符时（`fi
 推导。这是 MSVC 对 P1814R0 的实现缺口，目前所有已发布版本都是如此，在这些版本上只能
 显式给出长度；GCC 与 Clang 两种写法都能推导。
 
-配置阶段会运行一段探测代码，编译器低于上表时直接报错并给出提示：
-'''
-"fxstr requires C++20 with alias-template CTAD (GCC 13+, Clang 19+, MSVC 19.27+)"
-'''
+配置阶段会运行一段探测代码，编译器不支持时直接报错并给出提示："fxstr requires C++20 with alias-template CTAD (GCC 13+, Clang 19+, MSVC 19.27+)"
+
+### Freestanding
+
+使用 `-ffreestanding` 与 C++23 时，库不依赖宿主环境设施；标准库从 C++23 起才向
+freestanding 代码提供 `<string_view>` 等头文件。此时：
+
+- `at()` 被删除，对应提案里的 `// freestanding-deleted` 标注；
+- 不声明 `operator<<` 与 `std::formatter` 特化。
+
+CI 会用 `-ffreestanding` 编译 `ci/freestanding-check.cpp` 来保证这一点。
+
 
 ## 安装
 
@@ -252,13 +263,13 @@ static_assert(fxstr::fixed_string<0>::empty);
 
 ```cpp
 constexpr const_reference operator[](size_type pos) const;
-constexpr const_reference at(size_type pos) const;
+constexpr const_reference at(size_type pos) const;   // freestanding 下被删除
 constexpr const_reference front() const;
 constexpr const_reference back() const;
 ```
 
 - `operator[]` 不做检查，前置条件是 `pos < N`。
-- `at` 在启用异常时抛出 `std::out_of_range`，否则调用 `std::abort()`；两种情况下都会检查。
+- `at` 在启用异常时抛出 `std::out_of_range`，禁用异常时调用 `std::abort()`，freestanding 构建中该函数被删除。
 - `front` 与 `back` 要求字符串非空。
 
 ```cpp
@@ -483,6 +494,12 @@ xmake run example_02_http_request
 xmake test
 ```
 
+`--cxxstd=c++23`（或 `c++26`）可以切换测试与示例使用的标准：
+
+```bash
+xmake f -y --cxxstd=c++23
+```
+
 示例也可以用 CMake 构建：
 
 ```bash
@@ -505,7 +522,12 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | `test/construction_test.cpp` | 构造函数与推导指引 |
 | `test/access_test.cpp` | 容量、元素访问、迭代器、子串 |
 | `test/search_test.cpp` | `starts_with`、`ends_with`、`contains`、`find`、`rfind`、`compare` |
+| `test/search_differential_test.cpp` | 用随机输入把查找函数与 `std::string_view` 逐项对比 |
 | `test/interop_test.cpp` | 拼接、比较、`swap`、哈希、格式化 |
+| `test/spec_test.cpp` | P3094R6 要求的成员类型、容量成员与函数签名 |
+
+`test/negative/` 是一个小型 CMake 工程：其中每个片段都是必须编译失败的误用，只要有一个
+片段被接受，配置阶段就会失败。`ci/freestanding-check.cpp` 用 `-ffreestanding` 编译，目的相同。
 
 ## 与 P3094R6 的差异
 
@@ -513,6 +535,11 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | ---- | ----- | ------- |
 | `substr<Pos, Count>` | 提供 | 不提供 |
 | 查找函数 | 提供 | 不提供 |
+| `npos` | 提供 | 不提供 |
+| 非成员 `swap`（ADL） | 提供 | 不提供 |
+| `char8_t`、`char16_t`、`char32_t` 的流输出 | 专门的 `static_assert` 诊断 | 不提供 |
+| 以 `std::array` 为源时的编译期尺寸检查 | 提供 | 不提供 |
+| 契约检查（`FXSTR_ASSERT`、`FXSTR_NO_CHECKS`） | 提供，可配置 | 只规定未定义行为 |
 
 字面量构造、比较和拼接在两者中都是 `consteval`，并且两者都要求别名模板 CTAD。
 
@@ -520,7 +547,7 @@ xmake run fxstr_test --gtest_filter='Search.*'
 
 ```
 include/fixed_string.hpp   库本身
-test/                      GoogleTest 测试套件
+test/                      GoogleTest 测试套件与负例编译测试
 examples/                  单位符号、HTTP 请求行、运行期分发
 ci/                        编译检查与 CMake 消费者
 cmake/                     包配置与 pkg-config 模板

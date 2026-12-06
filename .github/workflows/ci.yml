@@ -123,6 +123,73 @@ jobs:
           xmake build -y fxstr_test
           xmake run fxstr_test
 
+  # Each snippet in test/negative/ is a misuse that must not compile. The CMake configure
+  # step fails when one of them starts compiling, which keeps the diagnostics enforced.
+  negative:
+    name: negative compile tests / C++${{ matrix.standard }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        standard: [20, 23]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (every snippet must be rejected)
+        run: cmake -S test/negative -B negative -DCMAKE_CXX_STANDARD=${{ matrix.standard }}
+
+  # C++23 unlocks the std::from_range constructor and the real <format> formatter.
+  cxx23:
+    name: C++23
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Configure
+        run: xmake f -y -m release --toolchain=gcc --cxxstd=c++23
+
+      - name: Build and test
+        run: |
+          xmake build -y fxstr_test
+          xmake test -y
+
+  # The header must compile without the hosted standard library: no <ostream>, no
+  # <stdexcept>, at() deleted (see the proposal's freestanding-deleted note).
+  freestanding:
+    name: freestanding (C++23)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile with -ffreestanding
+        run: >
+          g++ -std=c++23 -ffreestanding -Iinclude
+          -Wall -Wextra -Wpedantic -Werror -fsyntax-only ci/freestanding-check.cpp
+
+  version:
+    name: version consistency
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare xmake, CMake and vcpkg versions
+        run: |
+          version=$(sed -n 's/.*set_version("\(.*\)").*/\1/p' xmake.lua | head -n1)
+          cmake_version=$(sed -n 's/.*project(fxstr VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -n1)
+          vcpkg_version=$(sed -n 's/.*"version": "\(.*\)".*/\1/p' ports/fxstr/vcpkg.json | head -n1)
+          echo "xmake=$version cmake=$cmake_version vcpkg=$vcpkg_version"
+          test "$version" = "$cmake_version"
+          test "$version" = "$vcpkg_version"
+
   # AddressSanitizer + UndefinedBehaviorSanitizer over the whole test suite.
   sanitizers:
     name: sanitizers

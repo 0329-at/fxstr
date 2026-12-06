@@ -13,12 +13,25 @@ All notable changes to fxstr are documented here. The format follows
   is traversed exactly once.
 - `std::from_range` construction no longer requires a sized range; any `input_range` of
   the right character type is accepted.
+- The constructors now enforce the constraints from the proposal: the per-character form
+  rejects pointer arguments, the iterator form requires `iter_value_t<It>` to be `charT`,
+  and the range form requires `range_value_t<R>` to be `charT`.
+- A freestanding build deletes `at()`, as the proposal's `// freestanding-deleted` note
+  requires, and no longer includes `<ostream>` or `<stdexcept>`.
+- Writing a `char8_t`, `char16_t` or `char32_t` string to a stream now produces one
+  explicit `static_assert` message instead of an overload-resolution dump.
 
 ### Added
 
-- GoogleTest suite under `test/` (construction, element access, searching, interop),
-  installed by xmake; the examples are now unit symbols, an HTTP request line parser and a
-  runtime dispatch table.
+- GoogleTest suite under `test/` (construction, element access, searching, interop, and a
+  spec test for the member types and signatures), installed by xmake; the examples are now
+  unit symbols, an HTTP request line parser and a runtime dispatch table.
+- `test/negative/`, a CMake project that fails to configure when any misuse it contains
+  starts compiling, and `test/search_differential_test.cpp`, which checks the search
+  helpers against `std::string_view` on random input.
+- `ci/freestanding-check.cpp`, compiled with `-ffreestanding` in CI.
+- `--cxxstd=c++20|c++23|c++26` option to build the tests and examples with another
+  standard, and a C++23 CI job that exercises the `std::from_range` constructor.
 
 ### Changed
 
