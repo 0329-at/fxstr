@@ -24,7 +24,8 @@ package("gtest")
     add_urls(archive, { alias = "github" })
     add_versions("1.17.0", "40d4ec942217dcc84a9ebe2a68584ada7d4a33a8ee958755763278ea1c5e18ff")
 
-    add_configs("main", { description = "Link the gtest_main entry point.", default = true, type = "boolean" })
+    add_configs("main", { description = "Link the gtest_main entry point.",
+                          default = false, type = "boolean" })
 
     on_load(function (package)
         package:add("links", "gtest")
@@ -44,7 +45,7 @@ package("gtest")
     end)
 package_end()
 
-add_requires("gtest 1.17.0", {configs = {main = true}})
+add_requires("gtest 1.17.0", {configs = {main = false}})
 
 -- The library requires C++20 plus alias-template CTAD (P1814R0), which is what lets
 -- `fxstr::fixed_string name = "abc";` deduce the length. The probe below fails the
