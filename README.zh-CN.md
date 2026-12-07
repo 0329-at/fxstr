@@ -6,7 +6,7 @@
 
 [English](README.md) | **简体中文**
 
-一个 zero-dependency、single-file header-only 的 C++20 库，提供 P3094R6 的 `fixed_string` 接口。
+一个零依赖 header-only 的 C++20 库，提供 P3094R6 的 `fixed_string` 接口。
 容量是类型的一部分，因此字符串可以作为 NTTP 传入，并在 compile-time 校验。
 
 从 C++23 起，这个类也能在 freestanding 实现中使用：此时 header 不包含 `<ostream>` 和

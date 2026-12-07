@@ -6,7 +6,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A zero-dependency, single-file header-only C++20 library providing the P3094R6
+A zero-dependency, header-only C++20 library providing the P3094R6
 `fixed_string` interface. The capacity is part of the type, so a string can be passed as a
 non-type template parameter and validated while the program is compiled.
 
