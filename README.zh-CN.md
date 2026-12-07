@@ -6,10 +6,11 @@
 
 [English](README.md) | **简体中文**
 
-一个只用标准库的单头文件 C++20 库，提供 P3094R6 的 `fixed_string` 接口。
+一个 zero-dependency、single-file header-only 的 C++20 库，提供 P3094R6 的 `fixed_string` 接口。
+容量是类型的一部分，因此字符串可以作为 NTTP 传入，并在 compile-time 校验。
 
-从 C++23 起，这个类也能在 freestanding 实现中使用：此时头文件不包含 `<ostream>` 和
-`<stdexcept>`，`at()` 被删除，也不声明任何流输出或格式化支持。
+从 C++23 起，这个类也能在 freestanding 实现中使用：此时 header 不包含 `<ostream>` 和
+`<stdexcept>`，`at()` 被删除，也不声明任何 stream 输出或 formatter 支持。
 
 ```cpp
 #include <cstdint>
@@ -40,7 +41,7 @@ consteval bool is_valid_ipv4()
     return parts == 3 && digits != 0 && value <= 255;
 }
 
-constexpr auto dns = "10.0.0.1";
+constexpr fxstr::fixed_string dns = "10.0.0.1";
 static_assert(is_valid_ipv4<dns>());
 static_assert(!is_valid_ipv4<"192.168.1.256">());
 static_assert(!is_valid_ipv4<"192.168.01.1">());
@@ -79,18 +80,17 @@ MSVC 19.27 能从字符串字面量推导长度，但逐个传入字符时（`fi
 推导。这是 MSVC 对 P1814R0 的实现缺口，目前所有已发布版本都是如此，在这些版本上只能
 显式给出长度；GCC 与 Clang 两种写法都能推导。
 
-配置阶段会运行一段探测代码，编译器不支持时直接报错并给出提示："fxstr requires C++20 with alias-template CTAD (GCC 13+, Clang 19+, MSVC 19.27+)"
+配置阶段会运行一段 probe 代码，编译器不支持时直接报错并给出提示："fxstr requires C++20 with alias-template CTAD (GCC 13+, Clang 19+, MSVC 19.27+)"
 
 ### Freestanding
 
-使用 `-ffreestanding` 与 C++23 时，库不依赖宿主环境设施；标准库从 C++23 起才向
-freestanding 代码提供 `<string_view>` 等头文件。此时：
+使用 `-ffreestanding` 与 C++23 时，库不依赖 hosted 环境设施；标准库从 C++23 起才向
+freestanding 代码提供 `<string_view>` 等 header。此时：
 
 - `at()` 被删除，对应提案里的 `// freestanding-deleted` 标注；
 - 不声明 `operator<<` 与 `std::formatter` 特化。
 
 CI 会用 `-ffreestanding` 编译 `ci/freestanding-check.cpp` 来保证这一点。
-
 
 ## 安装
 
@@ -149,7 +149,7 @@ constexpr auto request_line = method + ' ' + path;
 static_assert(request_line == "GET /users/42");
 ```
 
-任何 `fixed_string` 都可以作为非类型模板参数：
+任何 `fixed_string` 都可以作为 NTTP（non-type template parameter）：
 
 ```cpp
 template <fxstr::fixed_string Symbol, int Scale>
@@ -162,7 +162,7 @@ using kilometre = unit<"km", 1000>;
 static_assert(kilometre::symbol == "km");
 ```
 
-运行时才确定的字符串使用迭代器对或逐个字符构造，因为字面量构造函数是 `consteval`：
+运行期（runtime）才确定的字符串使用迭代器对或逐字符构造，因为字面量构造函数是 `consteval`：
 
 ```cpp
 std::string_view input = "runtime";
@@ -180,7 +180,7 @@ static_assert(url.find("example") == 8);
 static_assert(url.substr<8, 7>() == "example");
 ```
 
-格式化复用 `std::string_view` 的格式化器，宽度和对齐可直接使用：
+格式化复用 `std::string_view` 的 formatter，宽度和对齐可直接使用：
 
 ```cpp
 std::string line = std::format("{:>8}", fxstr::fixed_string{"fxstr"});
@@ -189,7 +189,7 @@ std::string line = std::format("{:>8}", fxstr::fixed_string{"fxstr"});
 ## API
 
 `basic_fixed_string<CharT, N>` 固定保存 `N` 个字符和结尾的 `'\0'`。所有成员函数都是
-`constexpr`，不做堆分配，也没有虚函数。
+`constexpr`，不做 heap allocation，也没有虚函数。
 
 ```cpp
 namespace fxstr {
@@ -227,9 +227,9 @@ constexpr basic_fixed_string(std::from_range_t, R&& range);          // C++23
 
 - **逐字符形式**：每个参数对应一个字符，数量必须等于 `N`。
 - **字符串字面量**：`consteval`，字符在编译期复制，字面量长度必须等于 `N`。
-- **迭代器对**：精确复制 `N` 个字符，接受单趟输入迭代器；前置条件是区间长度恰好为 `N`。
-- **范围**：`std::from_range` 版本，契约相同，需要 C++23 的范围支持。
-- 拷贝构造与拷贝赋值由编译器生成，类型可平凡复制。
+- **迭代器对**：精确复制 `N` 个字符，接受 single-pass input iterator；precondition 是 range 长度恰好为 `N`。
+- **Range**：`std::from_range` 版本，contract 相同，需要 C++23 的 range 支持。
+- 拷贝构造与拷贝赋值由编译器生成，类型是 trivially copyable。
 
 ```cpp
 constexpr fxstr::fixed_string<3> tag{'g', 'e', 't'};
@@ -239,7 +239,7 @@ const fxstr::fixed_string<3> from_iterators(source.begin(), source.end());
 ```
 
 通过别名模板可以从字面量推导长度，即 `fxstr::fixed_string s = "abc";`，这来自 P1814R0
-（见「环境要求」）。逐个字符的写法在 GCC 与 Clang 上同样可以推导，MSVC 需要显式给出长度。
+（见「环境要求」）。逐字符的写法在 GCC 与 Clang 上同样可以推导，MSVC 需要显式给出长度。
 
 ### 容量
 
@@ -268,7 +268,7 @@ constexpr const_reference front() const;
 constexpr const_reference back() const;
 ```
 
-- `operator[]` 不做检查，前置条件是 `pos < N`。
+- `operator[]` 不做检查，precondition 是 `pos < N`。
 - `at` 在启用异常时抛出 `std::out_of_range`，禁用异常时调用 `std::abort()`，freestanding 构建中该函数被删除。
 - `front` 与 `back` 要求字符串非空。
 
@@ -466,11 +466,11 @@ left.swap(right);   // left == "xyz"
 
 | 宏 | 默认值 | 作用 |
 | -- | ------ | ---- |
-| `FXSTR_ASSERT` | `assert` | 运行时前置条件失败时调用。 |
-| `FXSTR_NO_CHECKS` | 未定义 | 完全去掉检查，前置条件失败变成未定义行为。 |
+| `FXSTR_ASSERT` | `assert` | runtime 下 precondition 不满足时调用。 |
+| `FXSTR_NO_CHECKS` | 未定义 | 完全去掉检查，precondition 不满足就是 undefined behavior。 |
 
 不要求异常支持：启用异常时 `at` 抛出 `std::out_of_range`，否则调用 `std::abort()`。
-常量求值期间违反前置条件是编译错误，运行期则终止进程。
+常量求值期间违反 precondition 是编译错误，运行期则终止进程。
 
 ## 编译期语义
 
@@ -519,7 +519,7 @@ xmake run fxstr_test --gtest_filter='Search.*'
 
 | 文件 | 覆盖内容 |
 | ---- | -------- |
-| `test/construction_test.cpp` | 构造函数与推导指引 |
+| `test/construction_test.cpp` | 构造函数与 deduction guide |
 | `test/access_test.cpp` | 容量、元素访问、迭代器、子串 |
 | `test/search_test.cpp` | `starts_with`、`ends_with`、`contains`、`find`、`rfind`、`compare` |
 | `test/search_differential_test.cpp` | 用随机输入把查找函数与 `std::string_view` 逐项对比 |
@@ -539,7 +539,7 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | 非成员 `swap`（ADL） | 提供 | 不提供 |
 | `char8_t`、`char16_t`、`char32_t` 的流输出 | 专门的 `static_assert` 诊断 | 不提供 |
 | 以 `std::array` 为源时的编译期尺寸检查 | 提供 | 不提供 |
-| 契约检查（`FXSTR_ASSERT`、`FXSTR_NO_CHECKS`） | 提供，可配置 | 只规定未定义行为 |
+| contract 检查（`FXSTR_ASSERT`、`FXSTR_NO_CHECKS`） | 提供，可配置 | 只规定 undefined behavior |
 
 字面量构造、比较和拼接在两者中都是 `consteval`，并且两者都要求别名模板 CTAD。
 

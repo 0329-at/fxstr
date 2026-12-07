@@ -6,9 +6,9 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A fixed-capacity string for C++20 that fits in one header and uses only the standard
-library. The capacity is part of the type, so a string can be passed as a non-type template
-parameter and validated while the program is compiled.
+A zero-dependency, single-file header-only C++20 library providing the P3094R6
+`fixed_string` interface. The capacity is part of the type, so a string can be passed as a
+non-type template parameter and validated while the program is compiled.
 
 The class is also usable in a freestanding implementation from C++23 on: the header then
 includes neither `<ostream>` nor `<stdexcept>`, `at()` is deleted, and no stream or
@@ -43,7 +43,7 @@ consteval bool is_valid_ipv4()
     return parts == 3 && digits != 0 && value <= 255;
 }
 
-constexpr auto dns = "10.0.0.1";
+constexpr fxstr::fixed_string dns = "10.0.0.1";
 static_assert(is_valid_ipv4<dns>());
 static_assert(!is_valid_ipv4<"192.168.1.256">());
 static_assert(!is_valid_ipv4<"192.168.01.1">());
@@ -170,7 +170,7 @@ using kilometre = unit<"km", 1000>;
 static_assert(kilometre::symbol == "km");
 ```
 
-Strings built at runtime use the iterator-pair or character-pack constructors, because the
+Strings built at runtime use the iterator-pair or per-character constructor, because the
 literal constructor is `consteval`:
 
 ```cpp
@@ -216,7 +216,7 @@ template <std::size_t N> using fixed_wstring = basic_fixed_string<wchar_t, N>;
 ```
 
 `size_type` is `std::size_t`, `difference_type` is `std::ptrdiff_t`. `iterator` is the same
-type as `const_iterator`; the string is immutable after Construction.
+type as `const_iterator`; the string is immutable after construction.
 
 ### Construction
 
