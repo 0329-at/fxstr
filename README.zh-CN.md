@@ -9,8 +9,9 @@
 一个零依赖 header-only 的 C++20 库，提供 P3094R6 的 `fixed_string` 接口。
 容量是类型的一部分，因此字符串可以作为 NTTP 传入，并在 compile-time 校验。
 
-从 C++23 起，这个类也能在 freestanding 实现中使用：此时 header 不包含 `<ostream>` 和
-`<stdexcept>`，`at()` 被删除，也不声明任何 stream 输出或 formatter 支持。
+从 C++23 起，这个类也能用在 freestanding 实现中。此时头文件不含 `<ostream>` 和
+`<stdexcept>`，`at()` 不可用（提案标记为 freestanding-deleted），`operator<<` 与
+`std::formatter` 特化也不声明。见 [Freestanding](#freestanding)。
 
 ```cpp
 #include <cstdint>
@@ -74,7 +75,7 @@ static_assert(!is_valid_ipv4<"192.168.01.1">());
 | Apple Clang | 17.0（Xcode 16.3） |
 
 `std::format` 支持是可选的：标准库提供 `<format>` 时启用（GCC 13、libc++ 17、MSVC
-19.30），否则不声明格式化特化。
+19.30），否则不声明 `std::formatter` 特化。
 
 MSVC 19.27 能从字符串字面量推导长度，但逐个传入字符时（`fixed_string{'a', 'b'}`）无法
 推导。这是 MSVC 对 P1814R0 的实现缺口，目前所有已发布版本都是如此，在这些版本上只能
@@ -85,9 +86,9 @@ MSVC 19.27 能从字符串字面量推导长度，但逐个传入字符时（`fi
 ### Freestanding
 
 使用 `-ffreestanding` 与 C++23 时，库不依赖 hosted 环境设施；标准库从 C++23 起才向
-freestanding 代码提供 `<string_view>` 等 header。此时：
+freestanding 代码提供 `<string_view>` 等头文件。此时：
 
-- `at()` 被删除，对应提案里的 `// freestanding-deleted` 标注；
+- `at()` 不可用，对应提案里的 `// freestanding-deleted` 标注；
 - 不声明 `operator<<` 与 `std::formatter` 特化。
 
 CI 会用 `-ffreestanding` 编译 `ci/freestanding-check.cpp` 来保证这一点。

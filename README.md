@@ -10,9 +10,10 @@ A zero-dependency, header-only C++20 library providing the P3094R6
 `fixed_string` interface. The capacity is part of the type, so a string can be passed as a
 non-type template parameter and validated while the program is compiled.
 
-The class is also usable in a freestanding implementation from C++23 on: the header then
-includes neither `<ostream>` nor `<stdexcept>`, `at()` is deleted, and no stream or
-formatting support is declared.
+The class also works in a freestanding implementation from C++23 on. In that mode the header
+does not include `<ostream>` or `<stdexcept>`, `at()` is unavailable (the proposal marks it
+freestanding-deleted), and neither `operator<<` nor the `std::formatter` specialization is
+declared. See [Freestanding](#freestanding).
 
 ```cpp
 #include <cstdint>
