@@ -164,17 +164,34 @@ static_assert(kilometre::symbol == "km");
 ```cpp
 template <fxstr::fixed_string Request>
 struct request_line {
-    static constexpr std::size_t space = Request.find(' ');
-    static constexpr auto verb = Request.template substr<0, space>();
-    static constexpr auto path = Request.template substr<space + 1>();
-    static constexpr bool valid = space != fxstr::fixed_string<0>::npos && path.starts_with('/');
+    static constexpr std::size_t npos = fxstr::fixed_string<0>::npos;
+
+    static constexpr std::size_t method_end = Request.find(' ');
+    static constexpr std::size_t path_end =
+        method_end == npos ? npos : Request.find(' ', method_end + 1);
+
+    static constexpr auto verb = Request.template substr<0, method_end == npos ? 0 : method_end>();
+    static constexpr auto path = Request.template substr<
+        method_end == npos ? 0 : method_end + 1,
+        (method_end == npos || path_end == npos) ? 0 : path_end - method_end - 1>();
+    static constexpr auto version = Request.template substr<path_end == npos ? 0 : path_end + 1>();
+
+    static constexpr bool valid =
+        method_end != npos && path_end != npos && path.starts_with('/') &&
+        (verb == "GET" || verb == "POST" || verb == "PUT" || verb == "DELETE") &&
+        (version == "HTTP/1.1" || version == "HTTP/2");
 };
 
-using get_user = request_line<"GET /users/42">;
+using get_user = request_line<"GET /users/42 HTTP/1.1">;
 static_assert(get_user::valid);
 static_assert(get_user::verb == "GET");
 static_assert(get_user::path == "/users/42");
-static_assert(!request_line<"GET users/42">::valid);
+static_assert(get_user::version == "HTTP/1.1");
+
+static_assert(!request_line<"GET /users/42">::valid);          // 缺少版本
+static_assert(!request_line<"FETCH /users HTTP/1.1">::valid);  // 不支持的方法
+static_assert(!request_line<"GET users HTTP/1.1">::valid);     // 路径不以 '/' 开头
+static_assert(!request_line<"POST /orders HTTP/1.0">::valid);  // 不支持的版本
 ```
 
 ### 运行期命令分派
@@ -222,10 +239,10 @@ void dispatch(std::istream& input)
 | 尺寸 | `sizeof(basic_fixed_string<CharT, N>) == N + 1` |
 | 拷贝 | `trivially copyable`（可平凡复制），拷贝就是字节复制 |
 | 布局 | `standard layout`（标准布局） |
-| 默认构造 | 没有默认构造函数（`fixed_string<0>` 可由空参数包的逐字符构造函数初始化） |
+| 默认构造 | 除 `fixed_string<0>` 外没有默认构造函数（`fixed_string<0>` 的空参数包调用落到逐字符构造函数） |
 | 可变性 | 不可变：没有修改单个字符的成员函数，`iterator` 与 `const_iterator` 是同一类型 |
 | 值语义 | 每次拷贝互相独立 |
-| 分配 | 删除 `operator new` 与 `operator new[]`，保留 placement new；不能堆分配 |
+| 分配 | 删除 `operator new` 与 `operator new[]`；保留 `::new` 定位构造（placement new，类作用域的删除声明会遮蔽未加 `::` 的写法），标准容器与 `std::construct_at` 可正常存储，不能堆分配 |
 
 ### 编译期语义与 `consteval` 边界
 
