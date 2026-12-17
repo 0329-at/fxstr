@@ -24,7 +24,7 @@ set_languages(get_config("cxxstd"))
 -- GoogleTest for the test suite. The package itself comes from xmake-repo (or from a
 -- local xrepo install directory such as F:\xrepo_install listed in pkg_searchdirs), so
 -- no download configuration is needed here.
-add_requires("gtest 1.17.0")
+add_requires("gtest 1.17.0", {optional = true})
 
 -- The library requires C++20 plus alias-template CTAD (P1814R0), which is what lets
 -- `fxstr::fixed_string name = "abc";` deduce the length. The probe below fails the
