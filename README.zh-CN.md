@@ -342,10 +342,10 @@ static constexpr std::bool_constant<N == 0> empty;
 
 ### 元素访问
 
-读取单个字符；`operator[]` 不做边界检查，`at()` 在 `freestanding` 下被删除。
+读取单个字符；`operator[]` 不抛异常，违反前置条件由契约检查处理（默认终止，`FXSTR_NO_CHECKS` 下为未定义行为），`at()` 在 `freestanding` 下被删除。
 
 ```cpp
-constexpr const_reference operator[](size_type pos) const;  // 前置条件 pos < N，不检查
+constexpr const_reference operator[](size_type pos) const;  // 前置条件 pos < N，由契约检查处理（默认终止）
 constexpr const_reference at(size_type pos) const;          // 越界抛 std::out_of_range；freestanding 下被删除
 constexpr const_reference front() const;                    // 前置条件：非空
 constexpr const_reference back() const;                     // 前置条件：非空
@@ -420,7 +420,7 @@ consteval bool operator==(const basic_fixed_string&, const CharT (&rhs)[N2]) noe
 
 ### 哈希、格式化与流输出
 
-`std::hash` 与 `std::string_view` 共用实现，内容相同的字符串可以直接作无序容器的键；标准库提供 `<format>` 时声明 `std::formatter`；`operator<<` 只在 `hosted` 构建提供。
+`std::hash` 与 `std::string_view` 共用实现，内容相同的字符串可以直接作无序容器的键；`hosted` 且标准库提供 `<format>` 时声明 `std::formatter`；`operator<<` 只在 `hosted` 构建提供。
 
 ```cpp
 template <class CharT, std::size_t N>
@@ -428,7 +428,7 @@ struct std::hash<fxstr::basic_fixed_string<CharT, N>> : std::hash<std::basic_str
 
 template <class CharT, std::size_t N>
 struct std::formatter<fxstr::basic_fixed_string<CharT, N>, CharT>
-    : std::formatter<std::basic_string_view<CharT>, CharT> {};  // 存在 <format> 时
+    : std::formatter<std::basic_string_view<CharT>, CharT> {};  // hosted 且存在 <format> 时
 
 friend std::basic_ostream<CharT>& operator<<(std::basic_ostream<CharT>& os,
                                              const basic_fixed_string& str);  // 仅 hosted 构建
@@ -447,10 +447,10 @@ constexpr void swap(basic_fixed_string<CharT, N>& lhs, basic_fixed_string<CharT,
 ## 常见坑
 
 1. `consteval` 调用要求实参是常量表达式：用字面量构造运行期对象没问题（`fxstr::fixed_string<3> a{"abc"};` 可以编译），但用运行期对象拼字面量或比字面量（`a + "de"`、`a == "abc"`）会报 `call to consteval function ... is not a constant expression`；改用 `view()` 比较，或先有 `constexpr` 常量再拷贝。
-2. MSVC 19.27 及目前所有已发布版本的逐字符形式（`fxstr::fixed_string{'a', 'b'}`）都无法推导长度，只能显式给出（`fxstr::fixed_string<2>{'a', 'b'}`）；GCC 与 Clang 两种写法都能推导。
+2. MSVC 19.27 及目前所有已发布版本的逐字符形式（`fxstr::fixed_string{'a', 'b'}`）都无法推导长度，只能显式给出（`fxstr::fixed_string<2>{'a', 'b'}`）；GCC 与 Clang 对字面量与逐字符两种写法都能推导。
 3. 不同长度是不同类型：`fixed_string<3>` 不能直接传给需要 `fixed_string<4>` 的形参；转换用 `substr<Pos, Count>()` 或迭代器对构造。
 4. 定义 `FXSTR_NO_CHECKS` 后违反前置条件是未定义行为：例如长度 3 的字符串调用 `operator[](5)` 不再触发检查，直接越界访问（`at()` 的越界处理不受该宏影响，仍抛 `std::out_of_range` 或终止进程）。
-5. `concat` 要求所有参数同一字符类型，且拒绝非字符类型（标量、指针、非字符数组或 `fixed_string`）：`fxstr::concat(verb, 42)` 与 `fxstr::concat(verb, L'x')` 都编译失败。
+5. `concat` 要求所有参数同一字符类型，且拒绝标量、指针，以及非字符类型的数组或 `fixed_string`。
 6. `freestanding` 下 `at()` 被删除：`-ffreestanding` 构建里调用 `at()` 是编译错误，改用 `operator[]` 或 `front()`/`back()`。
 
 ## 构建与测试
