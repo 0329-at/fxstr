@@ -432,7 +432,7 @@ git commit -m "docs: write the scenario and design sections in Chinese"
 
 - [ ] **Step 1: 写「API 速查」**
 
-按用途分 11 组，每组给**用途一句话 + 关键签名（1–3 行）**，不逐成员铺开，**不链 `README.md`**：
+按用途分 11 组，每组给**用途一句话 + 该组的签名清单**（可以列全该组成员，但不逐成员展开说明文字），**不链 `README.md`**：
 
 1. 构造：逐字符包、`consteval` 字面量、迭代器对、`std::from_range`（C++23）；长度可由字面量推导（`alias template` 的类模板实参推导）。
 2. 容量：`size` / `length` / `max_size` / `empty` 是静态数据成员（`std::integral_constant` / `std::bool_constant`），既可当值也可当调用。
@@ -443,20 +443,20 @@ git commit -m "docs: write the scenario and design sections in Chinese"
 7. 查找：`starts_with` / `ends_with` / `contains` / `find` / `rfind` / `compare` / `npos`，全部转发到 `std::basic_string_view`。
 8. 拼接：`operator+` 五个重载 + `concat` 两个重载；结果长度在编译期算好；接收字面量的重载是 `consteval`。
 9. 比较：`operator==` / `operator<=>`；与字面量的重载是 `consteval`；排序按字典序。
-10. 哈希、格式化与流输出：`std::hash`（与 `std::string_view` 共用实现）、`std::formatter`（存在 `<format>` 时）、`operator<<`。
+10. 哈希、格式化与流输出：`std::hash`（与 `std::string_view` 共用实现）、`std::formatter`（`hosted` 且标准库提供 `<format>` 时）、`operator<<`。
 11. 交换：成员 `swap` 与非成员 `swap`（ADL）。
 
-陷阱就地标注：字面量相关重载是 `consteval`；`at()` 在 freestanding 下被删除；`operator[]` 不做边界检查。
+陷阱就地标注：字面量相关重载是 `consteval`；`at()` 在 freestanding 下被删除；`operator[]` 不抛异常，违反前置条件由契约检查处理（默认终止，`FXSTR_NO_CHECKS` 下为未定义行为）。
 
 - [ ] **Step 2: 写「常见坑」**
 
 六条，每条一句话加一行示例或说明：
 
 1. `consteval` 调用要求实参是常量表达式：用字面量构造运行期对象没问题，但用**运行期对象**拼字面量或比字面量会编译失败——改用 `view()` 比较，或先有 `constexpr` 常量再拷贝。
-2. MSVC 19.27 及目前所有已发布版本的逐字符形式（`fixed_string{'a', 'b'}`）都无法推导长度，只能显式给出；GCC 与 Clang 两种写法都能推导。
+2. MSVC 19.27 及目前所有已发布版本的逐字符形式（`fixed_string{'a', 'b'}`）都无法推导长度，只能显式给出；GCC 与 Clang 对字面量与逐字符两种写法都能推导。
 3. 不同长度是不同类型——转换用 `substr<Pos, Count>()` 或迭代器对构造。
 4. `FXSTR_NO_CHECKS` 下违反前置条件是未定义行为。
-5. `concat` 要求所有参数同一字符类型，且拒绝非字符类型（标量、指针、非字符数组或 `fixed_string`）。
+5. `concat` 要求所有参数同一字符类型，且拒绝标量、指针，以及非字符类型的数组或 `fixed_string`。
 6. freestanding 下 `at()` 被删除。
 
 - [ ] **Step 3: 校验**
