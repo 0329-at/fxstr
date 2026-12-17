@@ -298,7 +298,7 @@ static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
 
 ### freestanding
 
-使用 `-ffreestanding` 与 C++23 时，库不依赖 `hosted`（宿主环境）设施；标准库从 C++23 起才在 `freestanding`（独立环境）下提供 `<string_view>` 等头文件。此时头文件不包含 `<ostream>` 与 `<stdexcept>`，`at()` 被删除（对应提案里的 `// freestanding-deleted` 标注），也不声明 `operator<<` 与 `std::formatter`；即使标准库提供 `<format>`，`freestanding` 构建同样不声明 `std::formatter`。
+使用 `-ffreestanding` 与 C++23 时，库不依赖 `hosted` 设施；标准库从 C++23 起才在 `freestanding`（独立环境）下提供 `<string_view>` 等头文件。此时头文件不包含 `<ostream>` 与 `<stdexcept>`，`at()` 被删除（对应提案里的 `// freestanding-deleted` 标注），也不声明 `operator<<` 与 `std::formatter`；即使标准库提供 `<format>`，`freestanding` 构建同样不声明 `std::formatter`。
 
 ### 与 P3094R6 的差异
 
