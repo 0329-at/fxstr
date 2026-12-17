@@ -366,14 +366,14 @@ git commit -m "docs: write the motivation and quick start sections in Chinese"
 三个场景，代码块逐字保留（注释中文化）：
 
 - 单位符号：`template <fxstr::fixed_string Symbol, int Scale> struct unit`，`using kilometre = unit<"km", 1000>;`。
-- HTTP 请求行编译期解析：用 `find` / `substr<Pos, Count>()` 把协议格式的约束从运行期挪到编译期；说明依赖模板里调用成员模板要写 `.template substr<...>()`。
+- HTTP 请求行编译期解析：用 `find` / `substr<Pos, Count>()` 把协议格式的约束从运行期挪到编译期；说明依赖模板里调用成员模板要写 `.template substr<...>()`。示例必须像 `examples/02_http_request.cpp` 那样用三元表达式把偏移挡住，否则 `npos` 会先触发 `substr` 的 `static_assert`，守卫形同虚设。
 - 运行期命令分派：`std::unordered_map<fxstr::fixed_string<4>, route>` 作键（`std::hash` 与 `std::string_view` 一致），以及用流迭代器做运行期构造。
 
 - [ ] **Step 2: 写「设计要点」**
 
 必须包含以下小节（用 `###` 标题）：
 
-1. **类型模型与硬约束**（用表格）：`data_` 公开且是唯一数据成员、`sizeof == N + 1`、trivially copyable、standard layout、无默认构造、不可变、值语义、删除 `operator new` / `operator new[]`（保留 placement new）。
+1. **类型模型与硬约束**（用表格）：`data_` 公开且是唯一数据成员、`sizeof == N + 1`、trivially copyable、standard layout、除 `fixed_string<0>` 外没有默认构造函数、不可变、值语义、删除 `operator new` 与 `operator new[]`（保留 `::new` 定位构造：类作用域的删除声明会遮蔽未加 `::` 的写法；标准容器与 `std::construct_at` 可正常存储，不能堆分配）。
 2. **编译期语义与 `consteval` 边界**（按核实后的规则写，**不要**沿用旧 README 的错误示例）：`consteval` 调用要求实参是常量表达式。用字面量构造运行期对象是允许的（`fxstr::fixed_string<3> a{"abc"};` 与 `b("abc")` 都能编译）；真正编译失败的是用**运行期对象**去拼字面量或比字面量（`runtime_value + "de"`、`runtime_value == "abc"` 报 `call to consteval function ... is not a constant expression`）。运行期可用的写法：迭代器对构造、先有 `constexpr` 常量再拷贝、通过 `view()` 比较。
 3. **单遍构造与 `concat`**（1.1.0 新增）：链式 `operator+` 每一步都把已有全部字符拷进新值，总拷贝量随链长平方增长；`concat` 一次遍历拼出结果，随总字符数线性增长。给出 `concat` 两个重载的签名与参数规则（`fixed_string` / 字符数组 / 单字符；同一字符类型；至少一个参数；非字符类型被拒；含字符数组时是 `consteval` 且要求每个数组部分以 NUL 结尾）。**不写** accessor、`concat_part` 等实现细节。
 4. **契约检查**：`FXSTR_ASSERT`（默认 `assert`）、`FXSTR_NO_CHECKS`（完全去掉检查，违反前置条件即未定义行为）；常量求值期间违反前置条件是编译错误，运行期终止进程；`at()` 启用异常时抛 `std::out_of_range`，否则 `std::abort()`。
