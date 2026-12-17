@@ -319,7 +319,139 @@ static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
 
 ## API 速查
 
+按用途分为 11 组，每组只列关键签名；`fixed_string<N>` 是 `basic_fixed_string<char, N>` 的 `alias template`，其他字符类型的别名同理。
+
+### 构造
+
+逐字符包、`consteval` 字面量、迭代器对与 C++23 的 `basic_fixed_string(std::from_range_t, R&&)`；长度可由字面量推导（`alias template` 的 CTAD）。
+
+```cpp
+constexpr explicit basic_fixed_string(Chars... chars) noexcept;     // 逐字符包，正好 N 个
+consteval basic_fixed_string(const CharT (&text)[N + 1]) noexcept;  // 字面量，仅常量表达式
+constexpr basic_fixed_string(It first, S last);                     // 迭代器对，长度须恰好为 N
+```
+
+### 容量
+
+`size`、`length`、`max_size`、`empty` 是静态数据成员（`std::integral_constant` / `std::bool_constant`），既能当值用也能当调用，`s.size` 与 `s.size()` 都行。
+
+```cpp
+static constexpr std::integral_constant<size_type, N> size, length, max_size;
+static constexpr std::bool_constant<N == 0> empty;
+```
+
+### 元素访问
+
+读取单个字符；`operator[]` 不做边界检查，`at()` 在 `freestanding` 下被删除。
+
+```cpp
+constexpr const_reference operator[](size_type pos) const;  // 前置条件 pos < N，不检查
+constexpr const_reference at(size_type pos) const;          // 越界抛 std::out_of_range；freestanding 下被删除
+constexpr const_reference front() const;                    // 前置条件：非空
+constexpr const_reference back() const;                     // 前置条件：非空
+```
+
+### 迭代器
+
+连续且不可变，`iterator` 与 `const_iterator` 是同一类型：`&*begin() == data()`，`end() - begin() == N`。
+
+```cpp
+constexpr const_iterator begin() const noexcept;            // 另有 end / cbegin / cend
+constexpr const_reverse_iterator rbegin() const noexcept;   // 另有 rend / crbegin / crend
+```
+
+### 数据与视图
+
+暴露底层字符数组与 `std::basic_string_view`；`data()[N] == '\0'` 恒成立。
+
+```cpp
+constexpr const_pointer data() const noexcept;                      // data()[N] == '\0'
+constexpr const_pointer c_str() const noexcept;
+constexpr std::basic_string_view<CharT> view() const noexcept;
+constexpr operator std::basic_string_view<CharT>() const noexcept;  // 隐式转换
+```
+
+### 子串
+
+`substr<Pos, Count>()` 的 `Pos` 与 `Count` 都是模板参数，结果类型自带长度，越界在编译期检查（`Pos <= N`、`Pos + Count <= N`）。
+
+```cpp
+template <size_type Pos = 0, size_type Count = N - Pos>
+constexpr basic_fixed_string<CharT, Count> substr() const noexcept;
+```
+
+### 查找
+
+全部转发到 `std::basic_string_view` 的同名操作，`npos` 与其值相同。
+
+```cpp
+static constexpr size_type npos = static_cast<size_type>(-1);
+constexpr bool starts_with(std::basic_string_view<CharT> prefix) const noexcept;  // 另有 CharT 重载与 ends_with / contains
+constexpr size_type find(std::basic_string_view<CharT> needle, size_type pos = 0) const noexcept;  // 另有 CharT 重载；rfind 默认 pos = npos
+constexpr int compare(std::basic_string_view<CharT> other) const noexcept;
+```
+
+### 拼接
+
+`operator+` 有五个重载、`concat` 有两个；结果长度在编译期算好，接收字面量或字符数组的重载是 `consteval`。
+
+```cpp
+template <std::size_t N2>
+constexpr basic_fixed_string<CharT, N + N2> operator+(const basic_fixed_string&, const basic_fixed_string<CharT, N2>&) noexcept;
+constexpr basic_fixed_string<CharT, N + 1> operator+(const basic_fixed_string&, CharT) noexcept;  // 字符在左另有重载
+template <std::size_t N2>
+consteval basic_fixed_string<CharT, N + N2 - 1> operator+(const basic_fixed_string&, const CharT (&rhs)[N2]) noexcept;  // 字面量在左另有重载
+template <class... Parts> [[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept;   // fixed_string 与单字符
+template <class... Parts> [[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // 参数含字符数组
+```
+
+### 比较
+
+`operator==` 与 `operator<=>` 支持不同长度之间比较，排序按字典序；与字面量的重载是 `consteval`。
+
+```cpp
+template <std::size_t N2>
+constexpr bool operator==(const basic_fixed_string&, const basic_fixed_string<CharT, N2>&) noexcept;
+template <std::size_t N2>
+constexpr auto operator<=>(const basic_fixed_string&, const basic_fixed_string<CharT, N2>&) noexcept;
+template <std::size_t N2>
+consteval bool operator==(const basic_fixed_string&, const CharT (&rhs)[N2]) noexcept;  // operator<=> 同理
+```
+
+### 哈希、格式化与流输出
+
+`std::hash` 与 `std::string_view` 共用实现，内容相同的字符串可以直接作无序容器的键；标准库提供 `<format>` 时声明 `std::formatter`；`operator<<` 只在 `hosted` 构建提供。
+
+```cpp
+template <class CharT, std::size_t N>
+struct std::hash<fxstr::basic_fixed_string<CharT, N>> : std::hash<std::basic_string_view<CharT>> {};
+
+template <class CharT, std::size_t N>
+struct std::formatter<fxstr::basic_fixed_string<CharT, N>, CharT>
+    : std::formatter<std::basic_string_view<CharT>, CharT> {};  // 存在 <format> 时
+
+friend std::basic_ostream<CharT>& operator<<(std::basic_ostream<CharT>& os,
+                                             const basic_fixed_string& str);  // 仅 hosted 构建
+```
+
+### 交换
+
+成员 `swap` 与非成员 `swap`（ADL）原地交换字符，两个字符串的类型必须相同。
+
+```cpp
+constexpr void swap(basic_fixed_string& other) noexcept;
+template <class CharT, std::size_t N>
+constexpr void swap(basic_fixed_string<CharT, N>& lhs, basic_fixed_string<CharT, N>& rhs) noexcept;
+```
+
 ## 常见坑
+
+1. `consteval` 调用要求实参是常量表达式：用字面量构造运行期对象没问题（`fxstr::fixed_string<3> a{"abc"};` 可以编译），但用运行期对象拼字面量或比字面量（`a + "de"`、`a == "abc"`）会报 `call to consteval function ... is not a constant expression`；改用 `view()` 比较，或先有 `constexpr` 常量再拷贝。
+2. MSVC 19.27 及目前所有已发布版本的逐字符形式（`fxstr::fixed_string{'a', 'b'}`）都无法推导长度，只能显式给出（`fxstr::fixed_string<2>{'a', 'b'}`）；GCC 与 Clang 两种写法都能推导。
+3. 不同长度是不同类型：`fixed_string<3>` 不能直接传给需要 `fixed_string<4>` 的形参；转换用 `substr<Pos, Count>()` 或迭代器对构造。
+4. 定义 `FXSTR_NO_CHECKS` 后违反前置条件是未定义行为：例如长度 3 的字符串调用 `operator[](5)` 不再触发检查，直接越界访问（`at()` 的越界处理不受该宏影响，仍抛 `std::out_of_range` 或终止进程）。
+5. `concat` 要求所有参数同一字符类型，且拒绝非字符类型（标量、指针、非字符数组或 `fixed_string`）：`fxstr::concat(verb, 42)` 与 `fxstr::concat(verb, L'x')` 都编译失败。
+6. `freestanding` 下 `at()` 被删除：`-ffreestanding` 构建里调用 `at()` 是编译错误，改用 `operator[]` 或 `front()`/`back()`。
 
 ## 构建与测试
 
