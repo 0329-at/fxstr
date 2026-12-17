@@ -517,12 +517,20 @@ constant evaluation and terminate the process at runtime.
 ## Compile-time semantics
 
 Following P3094R6, the literal constructor and the operators taking string literals are
-`consteval`. A `fixed_string` therefore cannot be built from a literal at runtime:
+`consteval`, so every call requires its arguments to be constant expressions. Building a
+`fixed_string` from a literal is fine — the literal makes the call a constant expression —
+but combining a runtime object with a literal, by concatenation or comparison, fails to
+compile:
 
 ```cpp
-fxstr::fixed_string<3> a{"abc"};              // error: consteval call at runtime
-fxstr::fixed_string<3> b("abc");              // error: no matching constructor
-fxstr::fixed_string<3> c(std::string_view{"abc"}.begin(), ...);  // ok: iterator pair
+fxstr::fixed_string<3> a{"abc"};   // ok: the literal makes the consteval call a constant expression
+
+void f(fxstr::fixed_string<3> runtime_value)
+{
+    auto bad = runtime_value + "de";         // error: consteval call is not a constant expression
+    bool bad2 = runtime_value == "abc";      // error: same
+    bool ok = runtime_value.view() == "abc"; // ok: compare through view()
+}
 ```
 
 The same applies to comparisons and concatenation with literals; compare through `view()`

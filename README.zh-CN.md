@@ -142,7 +142,163 @@ static_assert(!is_valid_ipv4<"192.168.01.1">());
 
 ## 典型场景
 
+### 单位符号
+
+把符号作为 `NTTP` 写进类型，写错符号就无法通过编译：
+
+```cpp
+template <fxstr::fixed_string Symbol, int Scale>
+struct unit {
+    static constexpr auto symbol = Symbol;
+    static constexpr int scale = Scale;
+};
+
+using kilometre = unit<"km", 1000>;
+static_assert(kilometre::symbol == "km");
+```
+
+### HTTP 请求行编译期解析
+
+用 `find` 与 `substr<Pos, Count>()` 把 HTTP 请求行的格式约束从运行期挪到编译期：`substr` 的 `Pos` 与 `Count` 是模板参数，结果类型自带长度；在依赖模板里调用成员模板要写 `.template substr<...>()`。
+
+```cpp
+template <fxstr::fixed_string Request>
+struct request_line {
+    static constexpr std::size_t space = Request.find(' ');
+    static constexpr auto verb = Request.template substr<0, space>();
+    static constexpr auto path = Request.template substr<space + 1>();
+    static constexpr bool valid = space != fxstr::fixed_string<0>::npos && path.starts_with('/');
+};
+
+using get_user = request_line<"GET /users/42">;
+static_assert(get_user::valid);
+static_assert(get_user::verb == "GET");
+static_assert(get_user::path == "/users/42");
+static_assert(!request_line<"GET users/42">::valid);
+```
+
+### 运行期命令分派
+
+运行期才确定的命令用 `fixed_string<4>` 做键：`std::hash` 与 `std::string_view` 共用实现，内容相同的字符串哈希值相同，因此可以直接放进 `std::unordered_map`。运行期从流里读到的字符串用流迭代器构造，构造函数接受 `single-pass input iterator`（单遍输入迭代器）与 `sentinel`（哨兵），边复制边检查长度。
+
+```cpp
+using command = fxstr::fixed_string<4>;
+
+constexpr command ping = "PING";
+constexpr command size = "SIZE";
+constexpr command quit = "QUIT";
+
+struct route {
+    std::string_view action;
+    int status;
+};
+
+const std::unordered_map<command, route> routes{
+    {ping, {"reply with pong", 200}},
+    {size, {"report the payload size", 200}},
+    {quit, {"close the session", 204}},
+};
+
+void dispatch(std::istream& input)
+{
+    // 运行期用流迭代器构造，长度在复制时检查
+    const command verb{std::istreambuf_iterator<char>(input),
+                       std::istreambuf_iterator<char>()};
+    if (const auto it = routes.find(verb); it != routes.end()) {
+        std::cout << it->second.action << '\n';
+    }
+}
+```
+
 ## 设计要点
+
+### 类型模型与硬约束
+
+`basic_fixed_string<CharT, N>` 把 `N` 个字符和一个结尾的 `'\0'` 直接存在对象里：
+
+| 性质 | 约束 |
+| ---- | ---- |
+| `data_` | 公开且是唯一数据成员（`structural type` 要求成员公开） |
+| 尺寸 | `sizeof(basic_fixed_string<CharT, N>) == N + 1` |
+| 拷贝 | `trivially copyable`（可平凡复制），拷贝就是字节复制 |
+| 布局 | `standard layout`（标准布局） |
+| 默认构造 | 没有默认构造函数（`fixed_string<0>` 可由空参数包的逐字符构造函数初始化） |
+| 可变性 | 不可变：没有修改单个字符的成员函数，`iterator` 与 `const_iterator` 是同一类型 |
+| 值语义 | 每次拷贝互相独立 |
+| 分配 | 删除 `operator new` 与 `operator new[]`，保留 placement new；不能堆分配 |
+
+### 编译期语义与 `consteval` 边界
+
+与 P3094R6 一致，字面量构造函数与接收字面量的运算符（`+`、`==`、`<=>`）都是 `consteval`，因此调用要求实参是常量表达式。用字面量构造运行期对象是允许的（`a{"abc"}` 与 `b("abc")` 都能编译），真正编译失败的是用运行期对象去拼字面量或比字面量，报错为 `call to consteval function ... is not a constant expression`：
+
+```cpp
+fxstr::fixed_string<3> a{"abc"};   // 可以：字面量使 consteval 调用成为常量表达式
+fxstr::fixed_string<3> b("abc");   // 可以
+
+void f(fxstr::fixed_string<3> runtime_value)
+{
+    auto bad = runtime_value + "de";         // 错误：consteval 调用不是常量表达式
+    bool bad2 = runtime_value == "abc";      // 错误：同上
+    bool ok = runtime_value.view() == "abc"; // 可以：通过 view() 比较
+}
+```
+
+运行期可用的写法：用迭代器对构造、先有 `constexpr` 常量再拷贝、通过 `view()` 比较。
+
+### 单遍构造与 `concat`（1.1.0 新增）
+
+链式的 `operator+` 每一步都会把已有的全部字符拷进新值，总拷贝量随链长平方增长。`concat` 一次遍历把各部分直接拼进结果，总拷贝量随总字符数线性增长。
+
+```cpp
+template <class... Parts>
+[[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept;   // fixed_string 与单字符参数
+template <class... Parts>
+[[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // 参数含字符数组时
+```
+
+- 参数可以是 `fixed_string`、字符数组（字符串字面量或数组变量）或单个字符，字符须属于受支持的字符类型（`char`、`wchar_t`、`char8_t`、`char16_t`、`char32_t`），所有参数必须是同一字符类型，且至少有一个参数。
+- 其他标量类型、指针以及非字符类型的数组或 `fixed_string` 会被拒绝。
+- 结果是 `basic_fixed_string<CharT, total>`（字符类型为 `char` 时即 `fixed_string`），长度是各部分长度之和，在编译期算好。
+- 参数含字符数组时走 `consteval` 重载，与 `operator+` 的字面量重载一致，要求每个数组部分以 NUL 结尾。
+
+```cpp
+constexpr fxstr::fixed_string<3> verb = "GET";
+constexpr fxstr::fixed_string<7> suffix = " /index";
+static_assert(fxstr::concat(verb, suffix) == "GET /index");
+static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
+```
+
+### 契约检查
+
+前置条件由 `FXSTR_ASSERT` 配置；定义 `FXSTR_NO_CHECKS` 会把检查完全去掉：
+
+| 宏 | 默认值 | 作用 |
+| -- | ------ | ---- |
+| `FXSTR_ASSERT` | `assert` | 运行期前置条件不满足时调用。 |
+| `FXSTR_NO_CHECKS` | 未定义 | 完全去掉检查，前置条件不满足即未定义行为。 |
+
+不要求异常支持：启用异常时 `at()` 抛出 `std::out_of_range`，否则调用 `std::abort()`。常量求值期间违反前置条件是编译错误，运行期则终止进程。
+
+### freestanding
+
+使用 `-ffreestanding` 与 C++23 时，库不依赖 `hosted`（宿主环境）设施；标准库从 C++23 起才在 `freestanding`（独立环境）下提供 `<string_view>` 等头文件。此时头文件不包含 `<ostream>` 与 `<stdexcept>`，`at()` 被删除（对应提案里的 `// freestanding-deleted` 标注），也不声明 `operator<<` 与 `std::formatter`；即使标准库提供 `<format>`，`freestanding` 构建同样不声明 `std::formatter`。
+
+### 与 P3094R6 的差异
+
+在 P3094R6 的基础上，fxstr 提供下表所列的扩展；其中非成员 `swap` 通过 ADL（参数依赖查找）找到。
+
+| 特性 | fxstr | P3094R6 |
+| ---- | ----- | ------- |
+| `substr<Pos, Count>` | 提供 | 不提供 |
+| 查找函数 | 提供 | 不提供 |
+| `concat(...)` | 提供 | 不提供 |
+| `npos` | 提供 | 不提供 |
+| 非成员 `swap`（ADL） | 提供 | 不提供 |
+| `char8_t`、`char16_t`、`char32_t` 的流输出 | 专门的 `static_assert` 诊断 | 不提供 |
+| 以 `std::array` 为源时的编译期尺寸检查 | 提供 | 不提供 |
+| 契约检查（`FXSTR_ASSERT`、`FXSTR_NO_CHECKS`） | 提供，可配置 | 只规定未定义行为 |
+
+字面量构造、比较与拼接在两者中都是 `consteval`，并且两者都依赖 `alias template` 的 CTAD。
 
 ## API 速查
 
