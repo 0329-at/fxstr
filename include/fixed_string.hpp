@@ -68,6 +68,11 @@
 
 namespace fxstr {
 
+// Forward declaration: detail::fixed_string_access names the class in its member
+// declarations, which appear before the class definition.
+template <typename CharT, std::size_t N>
+class basic_fixed_string;
+
 namespace detail {
 
 // Runtime-only fallback for a violated contract. Calling a non-constexpr function is
@@ -119,8 +124,23 @@ inline constexpr std::size_t static_range_size<std::array<CharT, M>> = M;
 // and no per-character contract check (the lengths are compile-time constants).
 struct concat_tag {};
 
-// Grants fxstr::concat access to the private single-pass constructors.
-struct fixed_string_access;
+// Builds a basic_fixed_string through the private single-pass constructors.
+//
+// Every specialization befriends this struct, so operator+, substr() and
+// fxstr::concat can reach those constructors without relying on friendship between
+// specializations: a friend function of one specialization is not a friend of
+// another, and MSVC enforces that (error C2248) where GCC and Clang do not.
+//
+// The members are declared here and defined after the class, which needs to be
+// complete for the constructor call.
+struct fixed_string_access {
+    template <typename CharT, std::size_t N, typename... Parts>
+    static constexpr basic_fixed_string<CharT, N> make(const Parts&... parts) noexcept;
+
+    template <typename CharT, std::size_t N>
+    static constexpr basic_fixed_string<CharT, N> make_from(const CharT* first,
+                                                            std::size_t count) noexcept;
+};
 
 // Describes one operand of the single-pass construction: its character type, its
 // length and where its characters are. Only the three supported operand kinds are
@@ -313,7 +333,7 @@ public:
     constexpr basic_fixed_string<CharT, Count> substr() const noexcept {
         static_assert(Pos <= N, "substr offset is past the end of the string");
         static_assert(Pos + Count <= N, "substr range extends past the end of the string");
-        return basic_fixed_string<CharT, Count>(detail::concat_tag{}, data_ + Pos, Count);
+        return detail::fixed_string_access::make_from<CharT, Count>(data_ + Pos, Count);
     }
 
     // ---------- Searching ----------
@@ -366,19 +386,19 @@ public:
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, N + N2>
     operator+(const basic_fixed_string& lhs, const basic_fixed_string<CharT, N2>& rhs) noexcept {
-        return basic_fixed_string<CharT, N + N2>(detail::concat_tag{}, lhs, rhs);
+        return detail::fixed_string_access::make<CharT, N + N2>(lhs, rhs);
     }
 
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, N + 1> operator+(const basic_fixed_string& lhs,
                                                                 CharT rhs) noexcept {
-        return basic_fixed_string<CharT, N + 1>(detail::concat_tag{}, lhs, rhs);
+        return detail::fixed_string_access::make<CharT, N + 1>(lhs, rhs);
     }
 
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, 1 + N>
     operator+(CharT lhs, const basic_fixed_string& rhs) noexcept {
-        return basic_fixed_string<CharT, 1 + N>(detail::concat_tag{}, lhs, rhs);
+        return detail::fixed_string_access::make<CharT, 1 + N>(lhs, rhs);
     }
 
     // fixed_string + literal: the literal's extent determines the result size.
@@ -387,7 +407,7 @@ public:
     consteval friend basic_fixed_string<CharT, N + N2 - 1>
     operator+(const basic_fixed_string& lhs, const CharT (&rhs)[N2]) noexcept {
         detail::expects(rhs[N2 - 1] == CharT{});
-        return basic_fixed_string<CharT, N + N2 - 1>(detail::concat_tag{}, lhs, rhs);
+        return detail::fixed_string_access::make<CharT, N + N2 - 1>(lhs, rhs);
     }
 
     // literal + fixed_string
@@ -396,7 +416,7 @@ public:
     consteval friend basic_fixed_string<CharT, N1 + N - 1>
     operator+(const CharT (&lhs)[N1], const basic_fixed_string& rhs) noexcept {
         detail::expects(lhs[N1 - 1] == CharT{});
-        return basic_fixed_string<CharT, N1 + N - 1>(detail::concat_tag{}, lhs, rhs);
+        return detail::fixed_string_access::make<CharT, N1 + N - 1>(lhs, rhs);
     }
 
     // ---------- Comparison ----------
@@ -457,12 +477,9 @@ public:
 #endif
 
 private:
+    // The single-pass constructors below are reached only through
+    // detail::fixed_string_access, which every specialization befriends.
     friend struct detail::fixed_string_access;
-
-    // operator+ and substr() construct a different specialization than the one they are
-    // declared in, so every specialization is a friend to reach the private constructors.
-    template <typename, std::size_t>
-    friend class basic_fixed_string;
 
     // Single-pass construction over a pack of parts. The caller guarantees that the
     // part lengths add up to N; the static_assert keeps that honest.
@@ -555,12 +572,16 @@ constexpr void check_terminator(const Part& part) {
     }
 }
 
-struct fixed_string_access {
-    template <typename CharT, std::size_t N, typename... Parts>
-    static constexpr basic_fixed_string<CharT, N> make(const Parts&... parts) noexcept {
-        return basic_fixed_string<CharT, N>(concat_tag{}, parts...);
-    }
-};
+template <typename CharT, std::size_t N, typename... Parts>
+constexpr basic_fixed_string<CharT, N> fixed_string_access::make(const Parts&... parts) noexcept {
+    return basic_fixed_string<CharT, N>(concat_tag{}, parts...);
+}
+
+template <typename CharT, std::size_t N>
+constexpr basic_fixed_string<CharT, N> fixed_string_access::make_from(const CharT* first,
+                                                                     std::size_t count) noexcept {
+    return basic_fixed_string<CharT, N>(concat_tag{}, first, count);
+}
 
 }  // namespace detail
 
