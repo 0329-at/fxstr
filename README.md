@@ -533,9 +533,6 @@ void f(fxstr::fixed_string<3> runtime_value)
 }
 ```
 
-The same applies to comparisons and concatenation with literals; compare through `view()`
-or against another `constexpr` string at runtime.
-
 ## Building from source
 
 ```bash

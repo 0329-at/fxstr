@@ -32,7 +32,7 @@ C++20 的 `NTTP` 要求参数是 `structural type`（结构化类型），而现
 
 那为什么不直接做成 view：
 
-- 16 字节比小字符串本身还大；
+- 16 字节（64 位平台）比小字符串本身还大；
 - 拼接与子串的结果有悬垂风险；
 - `NTTP` 等价性会按地址比较。
 
@@ -138,7 +138,7 @@ static_assert(!is_valid_ipv4<"192.168.01.1">());
 | MSVC | 19.27（VS 2019 16.7） |
 | Apple Clang | 17.0（Xcode 16.3） |
 
-`std::format` 支持是可选的，标准库提供 `<format>` 时启用，否则不声明 `std::formatter`（格式化器）特化；MSVC 19.27（及目前所有已发布版本）的逐字符形式无法推导长度。细节见「常见坑」。
+`std::format` 支持是可选的，`hosted`（宿主环境）构建且标准库提供 `<format>` 时启用，否则不声明 `std::formatter`（格式化器）特化；MSVC 19.27（及目前所有已发布版本）的逐字符形式无法推导长度。细节见「常见坑」。
 
 ## 典型场景
 
@@ -331,6 +331,18 @@ consteval basic_fixed_string(const CharT (&text)[N + 1]) noexcept;  // 字面量
 constexpr basic_fixed_string(It first, S last);                     // 迭代器对，长度须恰好为 N
 ```
 
+```cpp
+std::string_view input = "runtime";
+fxstr::fixed_string<7> text(input.begin(), input.end());
+```
+
+```cpp
+constexpr fxstr::fixed_string<3> tag{'g', 'e', 't'};
+constexpr fxstr::fixed_string<3> copy = tag;
+const std::string source = "abc";
+const fxstr::fixed_string<3> from_iterators(source.begin(), source.end());
+```
+
 ### 容量
 
 `size`、`length`、`max_size`、`empty` 是静态数据成员（`std::integral_constant` / `std::bool_constant`），既能当值用也能当调用，`s.size` 与 `s.size()` 都行。
@@ -338,6 +350,12 @@ constexpr basic_fixed_string(It first, S last);                     // 迭代器
 ```cpp
 static constexpr std::integral_constant<size_type, N> size, length, max_size;
 static constexpr std::bool_constant<N == 0> empty;
+```
+
+```cpp
+constexpr fxstr::fixed_string<5> name = "fxstr";
+static_assert(name.size == 5);
+static_assert(fxstr::fixed_string<0>::empty);
 ```
 
 ### 元素访问
@@ -351,6 +369,13 @@ constexpr const_reference front() const;                    // 前置条件：�
 constexpr const_reference back() const;                     // 前置条件：非空
 ```
 
+```cpp
+constexpr fxstr::fixed_string<3> tag = "get";
+static_assert(tag[1] == 'e');
+static_assert(tag.front() == 'g');
+static_assert(tag.back() == 't');
+```
+
 ### 迭代器
 
 连续且不可变，`iterator` 与 `const_iterator` 是同一类型：`&*begin() == data()`，`end() - begin() == N`。
@@ -358,6 +383,14 @@ constexpr const_reference back() const;                     // 前置条件：�
 ```cpp
 constexpr const_iterator begin() const noexcept;            // 另有 end / cbegin / cend
 constexpr const_reverse_iterator rbegin() const noexcept;   // 另有 rend / crbegin / crend
+```
+
+```cpp
+constexpr fxstr::fixed_string<3> tag = "get";
+static_assert(*tag.begin() == 'g');
+for (char c : tag) {
+    // g、e、t
+}
 ```
 
 ### 数据与视图
@@ -371,6 +404,12 @@ constexpr std::basic_string_view<CharT> view() const noexcept;
 constexpr operator std::basic_string_view<CharT>() const noexcept;  // 隐式转换
 ```
 
+```cpp
+constexpr fxstr::fixed_string<5> name = "fxstr";
+static_assert(name.view() == "fxstr");
+std::string_view borrowed = name;
+```
+
 ### 子串
 
 `substr<Pos, Count>()` 的 `Pos` 与 `Count` 都是模板参数，结果类型自带长度，越界在编译期检查（`Pos <= N`、`Pos + Count <= N`）。
@@ -378,6 +417,14 @@ constexpr operator std::basic_string_view<CharT>() const noexcept;  // 隐式转
 ```cpp
 template <size_type Pos = 0, size_type Count = N - Pos>
 constexpr basic_fixed_string<CharT, Count> substr() const noexcept;
+```
+
+```cpp
+constexpr fxstr::fixed_string<10> request = "GET /index";
+constexpr auto verb = request.substr<0, 3>();   // fxstr::fixed_string<3>
+constexpr auto path = request.substr<4>();      // fxstr::fixed_string<6>
+static_assert(verb == "GET");
+static_assert(path == "/index");
 ```
 
 ### 查找
@@ -389,6 +436,24 @@ static constexpr size_type npos = static_cast<size_type>(-1);
 constexpr bool starts_with(std::basic_string_view<CharT> prefix) const noexcept;  // 另有 CharT 重载与 ends_with / contains
 constexpr size_type find(std::basic_string_view<CharT> needle, size_type pos = 0) const noexcept;  // 另有 CharT 重载；rfind 默认 pos = npos
 constexpr int compare(std::basic_string_view<CharT> other) const noexcept;
+```
+
+```cpp
+constexpr fxstr::fixed_string<10> request = "GET /index";
+static_assert(request.starts_with("GET"));
+static_assert(request.ends_with("dex"));
+static_assert(request.contains('/'));
+static_assert(request.find('/') == 4);
+static_assert(request.rfind('.') == fxstr::fixed_string<11>::npos);
+```
+
+```cpp
+constexpr fxstr::fixed_string url = "https://example.com/index.html";
+
+static_assert(url.starts_with("https://"));
+static_assert(url.ends_with(".html"));
+static_assert(url.find("example") == 8);
+static_assert(url.substr<8, 7>() == "example");
 ```
 
 ### 拼接
@@ -405,6 +470,21 @@ template <class... Parts> [[nodiscard]] constexpr auto concat(const Parts&... pa
 template <class... Parts> [[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // 参数含字符数组
 ```
 
+```cpp
+constexpr fxstr::fixed_string<3> verb = "GET";
+constexpr fxstr::fixed_string<7> suffix = " /index";
+static_assert(verb + suffix == "GET /index");
+static_assert(verb + " /index" == "GET /index");   // consteval 重载
+static_assert('#' + verb == "#GET");
+```
+
+```cpp
+constexpr fxstr::fixed_string method = "GET";
+constexpr fxstr::fixed_string path = "/users/42";
+constexpr auto request_line = method + ' ' + path;
+static_assert(request_line == "GET /users/42");
+```
+
 ### 比较
 
 `operator==` 与 `operator<=>` 支持不同长度之间比较，排序按字典序；与字面量的重载是 `consteval`。
@@ -416,6 +496,13 @@ template <std::size_t N2>
 constexpr auto operator<=>(const basic_fixed_string&, const basic_fixed_string<CharT, N2>&) noexcept;
 template <std::size_t N2>
 consteval bool operator==(const basic_fixed_string&, const CharT (&rhs)[N2]) noexcept;  // operator<=> 同理
+```
+
+```cpp
+constexpr fxstr::fixed_string<3> a = "abc";
+constexpr fxstr::fixed_string<4> b = "abcd";
+static_assert(a < b);
+static_assert(a == "abc");
 ```
 
 ### 哈希、格式化与流输出
@@ -434,6 +521,17 @@ friend std::basic_ostream<CharT>& operator<<(std::basic_ostream<CharT>& os,
                                              const basic_fixed_string& str);  // 仅 hosted 构建
 ```
 
+```cpp
+constexpr fxstr::fixed_string<5> name = "fxstr";
+std::unordered_map<fxstr::fixed_string<5>, int> counts;   // 哈希与相等比较
+std::cout << name << '\n';                                // operator<<
+std::format("{:>8}", name);                               // "   fxstr"
+```
+
+```cpp
+std::string line = std::format("{:>8}", fxstr::fixed_string{"fxstr"});
+```
+
 ### 交换
 
 成员 `swap` 与非成员 `swap`（ADL）原地交换字符，两个字符串的类型必须相同。
@@ -444,11 +542,19 @@ template <class CharT, std::size_t N>
 constexpr void swap(basic_fixed_string<CharT, N>& lhs, basic_fixed_string<CharT, N>& rhs) noexcept;
 ```
 
+```cpp
+constexpr fxstr::fixed_string<3> left_source = "abc";
+constexpr fxstr::fixed_string<3> right_source = "xyz";
+fxstr::fixed_string<3> left = left_source;
+fxstr::fixed_string<3> right = right_source;
+left.swap(right);   // left == "xyz"
+```
+
 ## 常见坑
 
 1. `consteval` 调用要求实参是常量表达式：用字面量构造运行期对象没问题（`fxstr::fixed_string<3> a{"abc"};` 可以编译），但用运行期对象拼字面量或比字面量（`a + "de"`、`a == "abc"`）会报 `call to consteval function ... is not a constant expression`；改用 `view()` 比较，或先有 `constexpr` 常量再拷贝。
 2. MSVC 19.27 及目前所有已发布版本的逐字符形式（`fxstr::fixed_string{'a', 'b'}`）都无法推导长度，只能显式给出（`fxstr::fixed_string<2>{'a', 'b'}`）；GCC 与 Clang 对字面量与逐字符两种写法都能推导。
-3. 不同长度是不同类型：`fixed_string<3>` 不能直接传给需要 `fixed_string<4>` 的形参；转换用 `substr<Pos, Count>()` 或迭代器对构造。
+3. 不同长度是不同类型：`fixed_string<3>` 不能直接传给需要 `fixed_string<4>` 的形参；需要其他长度时，用字面量构造目标长度，从更长的字符串用 `substr<Pos, Count>()` 截取，或用迭代器对从运行期输入范围构造。
 4. 定义 `FXSTR_NO_CHECKS` 后违反前置条件是未定义行为：例如长度 3 的字符串调用 `operator[](5)` 不再触发检查，直接越界访问（`at()` 的越界处理不受该宏影响，仍抛 `std::out_of_range` 或终止进程）。
 5. `concat` 要求所有参数同一字符类型，且拒绝标量、指针，以及非字符类型的数组或 `fixed_string`。
 6. `freestanding` 下 `at()` 被删除：`-ffreestanding` 构建里调用 `at()` 是编译错误，改用 `operator[]` 或 `front()`/`back()`。
