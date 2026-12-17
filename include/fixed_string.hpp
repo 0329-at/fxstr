@@ -131,6 +131,16 @@ struct concat_part;
 template <typename T>
 concept concat_part_like = requires { typename concat_part<T>::char_type; };
 
+// The character types fxstr supports: char, wchar_t, char8_t (when the compiler provides
+// it), char16_t and char32_t. Listed once so every constraint agrees on the set.
+template <typename CharT>
+concept supported_char =
+    std::same_as<CharT, char> || std::same_as<CharT, wchar_t>
+#if defined(__cpp_char8_t)
+    || std::same_as<CharT, char8_t>
+#endif
+    || std::same_as<CharT, char16_t> || std::same_as<CharT, char32_t>;
+
 }  // namespace detail
 
 /**
@@ -508,11 +518,7 @@ struct concat_part<CharT[M]> {
 // A single character. The constraint keeps the specialization more specialized than the
 // primary template and limits it to the character types fxstr supports.
 template <typename CharT>
-    requires std::same_as<CharT, char> || std::same_as<CharT, wchar_t>
-#if defined(__cpp_char8_t)
-             || std::same_as<CharT, char8_t>
-#endif
-             || std::same_as<CharT, char16_t> || std::same_as<CharT, char32_t>
+    requires supported_char<CharT>
 struct concat_part<CharT> {
     using char_type = CharT;
     static constexpr std::size_t length = 1;
@@ -527,10 +533,13 @@ struct first_part_char<First, Rest...> {
     using type = typename concat_part<First>::char_type;
 };
 
-// Every part must be supported and share one character type.
+// Every part must be one of the three operand kinds, use a supported character type and
+// share that one character type. Only fxstr::concat uses this concept; operator+ and
+// substr() keep their own signatures, so existing non-character instantiations still build.
 template <typename... Parts>
 concept concat_parts_ok =
     (sizeof...(Parts) > 0) && (concat_part_like<Parts> && ...) &&
+    (supported_char<typename concat_part<Parts>::char_type> && ...) &&
     (std::same_as<typename concat_part<Parts>::char_type,
                   typename first_part_char<Parts...>::type> && ...);
 
@@ -569,7 +578,8 @@ basic_fixed_string(std::from_range_t, std::array<CharT, N>) -> basic_fixed_strin
 
 // ---------- Variadic concatenation: one pass over all parts ----------
 
-// All parts are fixed_strings or single characters: usable at runtime.
+// Parts are fixed_strings or single characters of a supported character type: usable at
+// runtime.
 template <typename... Parts>
     requires detail::concat_parts_ok<Parts...> && (!detail::concat_has_literal<Parts...>)
 [[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept {
@@ -578,7 +588,7 @@ template <typename... Parts>
     return detail::fixed_string_access::make<char_type, total>(parts...);
 }
 
-// At least one part is a string literal: consteval, like the literal overloads of
+// At least one part is a character array: consteval, like the literal overloads of
 // operator+. The terminator of every array part is checked while compiling.
 template <typename... Parts>
     requires detail::concat_parts_ok<Parts...> && detail::concat_has_literal<Parts...>

@@ -420,17 +420,18 @@ total number of characters instead of the square of the chain length.
 
 ```cpp
 template <class... Parts>
-[[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept;   // fixed_string and char parts
+[[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept;   // fixed_string and single-character parts
 template <class... Parts>
-[[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // when a part is a string literal
+[[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // when a part is a character array
 ```
 
-- Parts are `fixed_string`s, character arrays (string literals) or single characters of the
-  supported character types (`char`, `wchar_t`, `char8_t`, `char16_t`, `char32_t`); all of
-  them must use the same character type, and there must be at least one. Other scalar types
-  and pointers are rejected.
-- The result is a `fixed_string` whose length is the sum of the part lengths, computed while
-  compiling. The overload that takes a literal is `consteval`, like the literal overloads of
+- Parts are `fixed_string`s, character arrays (string literals or array variables) or single
+  characters of the supported character types (`char`, `wchar_t`, `char8_t`, `char16_t`,
+  `char32_t`); all of them must use the same character type, and there must be at least one.
+  Other scalar types, pointers and non-character arrays or `fixed_string`s are rejected.
+- The result is a `basic_fixed_string<CharT, total>` (a `fixed_string` when the character
+  type is `char`) whose length is the sum of the part lengths, computed while compiling. The
+  overload that takes a character array is `consteval`, like the literal overloads of
   `operator+`, and requires every array part to be NUL-terminated.
 
 ```cpp

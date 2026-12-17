@@ -1,7 +1,7 @@
 # Negative compile tests: every snippet below is a misuse that the library must reject.
 # The configure step fails if one of the snippets compiles, so CI proves that the
-# diagnostics (literal length, substring bounds, character type, char8_t streams and
-# statically sized ranges) are still enforced.
+# diagnostics (literal length, substring bounds, character type, char8_t streams,
+# statically sized ranges and concat part types) are still enforced.
 cmake_minimum_required(VERSION 3.20)
 project(fxstr_negative_tests LANGUAGES CXX)
 
@@ -146,6 +146,37 @@ int main() {
     constexpr fxstr::fixed_string<1> narrow = "a";
     constexpr char bad[2] = {'b', 'c'};
     constexpr auto text = fxstr::concat(narrow, bad);
+    (void)text;
+}
+]=])
+
+# concat() rejects an array whose element type is not a supported character type.
+fxstr_expect_failure(FXSTR_CONCAT_NON_CHARACTER_ARRAY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr int values[3] = {1, 2, 0};
+    constexpr auto text = fxstr::concat(values);
+    (void)text;
+}
+]=])
+
+# concat() rejects an unsigned char array: unsigned char is not one of the supported
+# character types (char, wchar_t, char8_t, char16_t, char32_t).
+fxstr_expect_failure(FXSTR_CONCAT_UNSIGNED_CHAR_ARRAY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr unsigned char values[2] = {7, 0};
+    constexpr auto text = fxstr::concat(values);
+    (void)text;
+}
+]=])
+
+# concat() rejects a fixed_string whose character type is not a supported character type.
+fxstr_expect_failure(FXSTR_CONCAT_NON_CHARACTER_FIXED_STRING SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr fxstr::basic_fixed_string<int, 2> values{1, 2};
+    constexpr auto text = fxstr::concat(values);
     (void)text;
 }
 ]=])

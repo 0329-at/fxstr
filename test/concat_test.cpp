@@ -33,6 +33,16 @@ static_assert(fxstr::concat(abc, "") == "abc");
 constexpr fxstr::fixed_wstring<2> ab = L"ab";
 static_assert(fxstr::concat(ab, L"c") == L"abc");
 
+// The other character types do too.
+constexpr fxstr::fixed_u16string<2> u16ab = u"ab";
+static_assert(fxstr::concat(u16ab, u"c") == u"abc");
+constexpr fxstr::fixed_u32string<2> u32ab = U"ab";
+static_assert(fxstr::concat(u32ab, U"c") == U"abc");
+#if defined(__cpp_char8_t)
+constexpr fxstr::fixed_u8string<2> u8ab = u8"ab";
+static_assert(fxstr::concat(u8ab, u8"c") == u8"abc");
+#endif
+
 // The result keeps the zero-overhead guarantees.
 static_assert(sizeof(fxstr::concat(abc, de)) == 6);
 static_assert(std::is_trivially_copyable_v<decltype(fxstr::concat(abc, de))>);

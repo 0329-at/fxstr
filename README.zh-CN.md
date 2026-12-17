@@ -408,14 +408,15 @@ static_assert('#' + verb == "#GET");
 template <class... Parts>
 [[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept;   // fixed_string 与单字符参数
 template <class... Parts>
-[[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // 参数含字符串字面量时
+[[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // 参数含字符数组时
 ```
 
-- 参数可以是 `fixed_string`、字符数组（字符串字面量）或单个字符，字符须属于受支持的字符类型
-  （`char`、`wchar_t`、`char8_t`、`char16_t`、`char32_t`）；字符类型必须一致，且至少要有一个参数。
-  其他标量类型与指针会被拒绝。
-- 结果是 `fixed_string`，长度是各部分长度之和，在编译期算好。接收字面量的重载是 `consteval`，
-  与 `operator+` 的字面量重载一致，并要求每个数组部分以 NUL 结尾。
+- 参数可以是 `fixed_string`、字符数组（字符串字面量或数组变量）或单个字符，字符须属于受支持的
+  字符类型（`char`、`wchar_t`、`char8_t`、`char16_t`、`char32_t`）；字符类型必须一致，且至少要有
+  一个参数。其他标量类型、指针以及非字符类型的数组或 `fixed_string` 会被拒绝。
+- 结果是 `basic_fixed_string<CharT, total>`（字符类型为 `char` 时即 `fixed_string`），长度是
+  各部分长度之和，在编译期算好。接收字符数组的重载是 `consteval`，与 `operator+` 的字面量重载
+  一致，并要求每个数组部分以 NUL 结尾。
 
 ```cpp
 constexpr fxstr::fixed_string<3> verb = "GET";

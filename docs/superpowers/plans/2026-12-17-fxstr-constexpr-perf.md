@@ -1162,7 +1162,7 @@ git commit -m "ci: add a manually triggered bench job"
 全部任务完成后，下面每一条都必须成立：
 
 1. `python bench/measure.py --label final` 的结果满足：`p1_plus_chain_256` ≤ 2200 ms、`p2_concat_parts_256` ≤ 1300 ms、`p0_header_only` 与 `p3_substr_chain_48` 不高于基线 5%、`p4_codegen` 的 `.text bytes` 不高于基线 632（同一工作目录下测量）。
-2. 编译检查与负向测试（10 条）在本地全绿；gtest 套件与四平台矩阵在 CI 全绿。
+2. 编译检查与负向测试（C++20 12 条、C++23 14 条）在本地全绿；gtest 套件与四平台矩阵在 CI 全绿。
 3. 头文件顶部三条零开销 `static_assert` 仍在；`spec_test.cpp` 的 `!std::is_default_constructible_v<text>` 断言未被破坏。
 4. 版本号三处一致，均为 1.1.0。
 5. 除新增 `fxstr::concat` 外，公开接口没有变化。

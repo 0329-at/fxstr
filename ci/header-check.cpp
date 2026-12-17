@@ -21,4 +21,13 @@ static_assert(fxstr::concat(small, "de") == "abcde");
 static_assert(fxstr::concat(small, small, small).size() == 9);
 static_assert(fxstr::concat(small, '!').size() == 4);
 
+constexpr fxstr::fixed_u16string<2> u16 = u"ab";
+static_assert(fxstr::concat(u16, u"c") == u"abc");
+constexpr fxstr::fixed_u32string<2> u32 = U"ab";
+static_assert(fxstr::concat(u32, U"c") == U"abc");
+#if defined(__cpp_char8_t)
+constexpr fxstr::fixed_u8string<2> u8 = u8"ab";
+static_assert(fxstr::concat(u8, u8"c") == u8"abc");
+#endif
+
 int main() { return small[0] == 'a' ? 0 : 1; }

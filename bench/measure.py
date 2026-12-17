@@ -110,8 +110,12 @@ def ops_flag(kind: str, limit: int) -> str:
 
 def run(args: list[str], timeout: int = 900) -> tuple[int, str, float]:
     start = time.perf_counter()
-    proc = subprocess.run(args, capture_output=True, encoding="utf-8",
-                          errors="replace", timeout=timeout, cwd=ROOT)
+    try:
+        proc = subprocess.run(args, capture_output=True, encoding="utf-8",
+                              errors="replace", timeout=timeout, cwd=ROOT)
+    except subprocess.TimeoutExpired as exc:
+        command = " ".join(str(arg) for arg in args)
+        raise SystemExit(f"command timed out after {timeout} s: {command}") from exc
     return proc.returncode, proc.stdout + proc.stderr, time.perf_counter() - start
 
 
