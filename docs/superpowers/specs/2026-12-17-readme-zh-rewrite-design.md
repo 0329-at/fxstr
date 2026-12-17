@@ -19,7 +19,7 @@
 | 项目 | 决定 |
 | --- | --- |
 | 组织方式 | 中文版**独立组织**，不再逐句镜像英文版 |
-| 定位 | **上手与理解优先**；逐成员完整签名以英文版为权威 |
+| 定位 | **上手与理解优先**；速查表自足，逐成员完整签名以英文版为权威（顶部一句指路，不逐组链接） |
 | 范围 | 只重写 `README.zh-CN.md` |
 | 骨架 | 六段主体（为什么需要它 / 快速开始 / 典型场景 / 设计要点 / API 速查 / 常见坑）+ 末尾附录（构建与测试、项目结构、许可证），见第 3 节 |
 | 术语 | 见第 4 节 |
@@ -45,7 +45,7 @@
    - 与 P3094R6 的差异表。
 5. **API 速查**（按用途分组）
    - 构造 / 容量 / 元素访问 / 迭代器 / 数据与视图 / 子串 / 查找 / 拼接（`operator+` 五种 + `concat` 两种）/ 比较 / 哈希·格式化·流输出 / 交换。
-   - 每组：用途一句话 + 关键签名 + 链到 `README.md` 对应章节。
+   - 每组：用途一句话 + 关键签名；速查表自足，不链到 `README.md`。
    - 陷阱就地标注：字面量相关重载是 `consteval`、`at()` 在 freestanding 下被删除等。
 6. **常见坑**
    - 运行期不能直接用字面量构造；MSVC 19.27 逐字符形式无法推导长度；不同长度是不同类型；`FXSTR_NO_CHECKS` 下违反前置条件是未定义行为；`concat` 要求同一字符类型且拒绝非字符类型；freestanding 下 `at()` 被删除。
@@ -54,7 +54,7 @@
 ### 3.1 取舍
 
 - **保留**：全部代码示例、与 P3094R6 的差异表、配置宏表、环境要求表。
-- **弱化并链接**：逐成员的完整签名块（英文版 API 章节是权威）。
+- **弱化**：逐成员的完整签名块不搬进中文版；速查表自足，不逐组链到英文版。
 - **新增**：为什么需要它、设计要点、常见坑。
 - **不写**：实现细节（accessor、`concat_part` 机制）、本机环境问题（gtest 装不上）、过程文档。
 
@@ -62,25 +62,25 @@
 
 ## 4. 术语口径
 
-**保留英文**（A 生态/工具词 + B 语言机制词）：
+**保留英文**（四类全部保留）：
 
-`header-only`、`overlay port`、`freestanding`、`hosted`、`probe`、`formatter`；
-`NTTP`、`structural type`、`trivially copyable`、`standard layout`、`deduction guide`、`alias template`、`partial specialization`、`concept`、`constraint`、`fold expression`、`instantiation`。
+- 生态/工具：`header-only`、`overlay port`、`freestanding`、`hosted`、`probe`、`formatter`
+- 语言机制：`NTTP`、`structural type`、`trivially copyable`、`standard layout`、`deduction guide`、`alias template`、`partial specialization`、`concept`、`constraint`、`fold expression`、`instantiation`
+- 迭代器/范围：`single-pass input iterator`、`sentinel`、`range`
+- 缩写：`ADL`、`CTAD`、`UB`
 
 **用中文**：
 
-编译期 / 运行期、常量表达式 / 常量求值、前置条件 / 契约、未定义行为、堆分配；
-单趟输入迭代器 / 哨兵 / 范围；
-参数依赖查找（ADL）/ 类模板实参推导（CTAD）。
+编译期 / 运行期、常量表达式 / 常量求值、前置条件 / 契约、未定义行为、堆分配。
 
 **始终保留英文**：标识符（`data_`、`view()`、`substr<Pos, Count>()`、`FXSTR_*`）、标准库符号（`std::integral_constant`、`std::out_of_range`）、提案编号（P3094R6 / P1814R0 / P3861R1）、编译器与工具名（GCC / Clang / MSVC / xmake / CMake / vcpkg / pkg-config / GoogleTest）、关键字 `consteval`（首次出现解释为「立即函数」）。
 
-规则：关键术语**首次出现给一次中文解释**，之后按上表统一；同一概念在全文只出现一种写法。
+规则：保留英文的词**首次出现给一次中文解释**（例如「`NTTP`（非类型模板参数）」），之后只写英文；用中文的词在全文只出现一种写法。
 
 ## 5. 与英文版的关系、安装钉版
 
 - 中文版是独立文档：顶部保留语言切换，并加一句「本文按上手与理解组织，逐成员 API 参考见 `README.md`」。
-- 速查表每组链到 `README.md` 对应章节；实施时逐个核对锚点确实存在。
+- **速查表自足，不逐组链到 `README.md`**；读者需要完整签名时自行前往英文版（顶部那句说明已指路）。
 - `README.md` 与所有代码不动。
 - **安装钉版**：FetchContent 示例照旧钉 `v1.0.1`（现存标签），并加一行说明「`concat` 需要 1.1.0，标签发布前请用 `GIT_TAG main` 或本地路径」。既不指向不存在的标签，也不让读者以为装到的版本有 `concat`。v1.1.0 标签打出后再把两处一起改掉（不在本次范围）。
 
@@ -93,8 +93,8 @@
 ## 7. 验证方式
 
 1. 把 README 里所有**可编译**的代码片段抽成一个临时 TU（放 gitignore 的 `build-cmake/`），`g++ -std=c++20` 与 `-std=c++23` 各做一次 `-fsyntax-only`；标注为「错误示例」的片段不入 TU。
-2. 术语一致性：grep 一批不该再出现的英文术语（`compile-time`、`runtime`、`heap allocation`、`precondition`、`contract`、`undefined behavior`、`single-pass`、`sentinel`、`ADL`、`CTAD`），确认只出现在首次解释处；反向确认该保留英文的词没有被翻译。
-3. 链接：中文版内部锚点与指向 `README.md` 的锚点逐个核对。
+2. 术语一致性：grep 确认用中文的词没有被写成英文（`compile-time`、`runtime`、`heap allocation`、`precondition`、`contract`、`undefined behavior` 不应出现），并确认该保留英文的词（`NTTP`、`sentinel`、`ADL` 等）没有被翻译；保留英文的词只在首次出现处带中文解释。
+3. 链接：只核对中文版内部锚点（目录条目与章节标题一致）；速查表不再链英文版。
 4. `git diff --stat` 只应出现 `README.zh-CN.md`。
 
 ## 8. 明确不做
