@@ -25,6 +25,7 @@ set_languages(get_config("cxxstd"))
 -- local xrepo install directory such as F:\xrepo_install listed in pkg_searchdirs), so
 -- no download configuration is needed here.
 add_requires("gtest 1.17.0", {optional = true})
+add_requires("fmt 12.2.1")
 
 -- The library requires C++20 plus alias-template CTAD (P1814R0), which is what lets
 -- `fxstr::fixed_string name = "abc";` deduce the length. The probe below fails the
@@ -86,7 +87,7 @@ target("fxstr_test")
     set_kind("binary")
     set_default(false)
     add_deps("fxstr")
-    add_packages("gtest")
+    add_packages("gtest", "fmt")
     add_files("test/*.cpp")
     add_tests("fxstr")
 
