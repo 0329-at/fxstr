@@ -519,6 +519,40 @@ struct concat_part<CharT> {
     static constexpr const CharT* data(const CharT& part) noexcept { return &part; }
 };
 
+template <typename... Parts>
+struct first_part_char;
+
+template <typename First, typename... Rest>
+struct first_part_char<First, Rest...> {
+    using type = typename concat_part<First>::char_type;
+};
+
+// Every part must be supported and share one character type.
+template <typename... Parts>
+concept concat_parts_ok =
+    (sizeof...(Parts) > 0) && (concat_part_like<Parts> && ...) &&
+    (std::same_as<typename concat_part<Parts>::char_type,
+                  typename first_part_char<Parts...>::type> && ...);
+
+template <typename... Parts>
+inline constexpr bool concat_has_literal = (std::is_array_v<Parts> || ...);
+
+// A character array must end with the terminator; the consteval overload turns a
+// violation into a compile error.
+template <typename Part>
+constexpr void check_terminator(const Part& part) {
+    if constexpr (std::is_array_v<Part>) {
+        expects(part[std::extent_v<Part> - 1] == typename concat_part<Part>::char_type{});
+    }
+}
+
+struct fixed_string_access {
+    template <typename CharT, std::size_t N, typename... Parts>
+    static constexpr basic_fixed_string<CharT, N> make(const Parts&... parts) noexcept {
+        return basic_fixed_string<CharT, N>(concat_tag{}, parts...);
+    }
+};
+
 }  // namespace detail
 
 // ---------- Deduction guides ----------
@@ -532,6 +566,28 @@ basic_fixed_string(const CharT (&str)[N]) -> basic_fixed_string<CharT, N - 1>;
 template <typename CharT, std::size_t N>
 basic_fixed_string(std::from_range_t, std::array<CharT, N>) -> basic_fixed_string<CharT, N>;
 #endif
+
+// ---------- Variadic concatenation: one pass over all parts ----------
+
+// All parts are fixed_strings or single characters: usable at runtime.
+template <typename... Parts>
+    requires detail::concat_parts_ok<Parts...> && (!detail::concat_has_literal<Parts...>)
+[[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept {
+    using char_type = typename detail::first_part_char<Parts...>::type;
+    constexpr std::size_t total = (detail::concat_part<Parts>::length + ... + 0);
+    return detail::fixed_string_access::make<char_type, total>(parts...);
+}
+
+// At least one part is a string literal: consteval, like the literal overloads of
+// operator+. The terminator of every array part is checked while compiling.
+template <typename... Parts>
+    requires detail::concat_parts_ok<Parts...> && detail::concat_has_literal<Parts...>
+[[nodiscard]] consteval auto concat(const Parts&... parts) noexcept {
+    using char_type = typename detail::first_part_char<Parts...>::type;
+    constexpr std::size_t total = (detail::concat_part<Parts>::length + ... + 0);
+    (detail::check_terminator(parts), ...);
+    return detail::fixed_string_access::make<char_type, total>(parts...);
+}
 
 // ---------- Specialized algorithms ----------
 template <typename CharT, std::size_t N>

@@ -17,4 +17,8 @@ static_assert(text.find('l') == 2);
 static_assert(text.starts_with("he"));
 static_assert(text.ends_with('o'));
 
+static_assert(fxstr::concat(small, "de") == "abcde");
+static_assert(fxstr::concat(small, small, small).size() == 9);
+static_assert(fxstr::concat(small, '!').size() == 4);
+
 int main() { return small[0] == 'a' ? 0 : 1; }

@@ -118,3 +118,34 @@ int main() {
 }
 ]=])
 endif()
+
+# concat() with no arguments cannot deduce the character type.
+fxstr_expect_failure(FXSTR_CONCAT_EMPTY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr auto text = fxstr::concat();
+    (void)text;
+}
+]=])
+
+# concat() rejects mixed character types.
+fxstr_expect_failure(FXSTR_CONCAT_MIXED_CHARACTER_TYPES SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr fxstr::fixed_string<1> narrow = "a";
+    constexpr fxstr::fixed_wstring<1> wide = L"b";
+    constexpr auto text = fxstr::concat(narrow, wide);
+    (void)text;
+}
+]=])
+
+# concat() rejects a character array that is not NUL-terminated.
+fxstr_expect_failure(FXSTR_CONCAT_UNTERMINATED_ARRAY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr fxstr::fixed_string<1> narrow = "a";
+    constexpr char bad[2] = {'b', 'c'};
+    constexpr auto text = fxstr::concat(narrow, bad);
+    (void)text;
+}
+]=])

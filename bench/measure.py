@@ -39,12 +39,14 @@ SYNTAX_PROBES = [
     ("p1_plus_chain_16", "p1_plus_chain.cpp", [("CHAIN_N", "16")]),
     ("p1_plus_chain_64", "p1_plus_chain.cpp", [("CHAIN_N", "64")]),
     ("p1_plus_chain_256", "p1_plus_chain.cpp", [("CHAIN_N", "256")]),
+    ("p2_concat_parts_256", "p2_concat_parts.cpp", [("PARTS_N", "256")]),
     ("p3_substr_chain_48", "p3_substr_chain.cpp", [("SUB_N", "48")]),
     ("p5_empty", "p5_empty.cpp", []),
 ]
 
 OPS_PROBES = [
     ("p1_plus_chain_256", "p1_plus_chain.cpp", [("CHAIN_N", "256")]),
+    ("p2_concat_parts_256", "p2_concat_parts.cpp", [("PARTS_N", "256")]),
     ("p3_substr_chain_48", "p3_substr_chain.cpp", [("SUB_N", "48")]),
 ]
 
@@ -296,12 +298,13 @@ def main() -> int:
     known = {row["id"] for row in rows}
     for row in rows:
         peak = ops.get(row["id"])
-        text, obj = objects.get(row["id"], (None, None))
+        obj_bytes, text_bytes = objects.get(row["id"], (None, None))
         alloc = mem.get(row["id"])
         lines.append(
             f"| {row['id']} | {row['compile_ms']:.0f} | {row['lines']} | "
             f"{peak if peak is not None else 'n/a'} | "
-            f"{text if text is not None else 'n/a'} | {obj if obj is not None else 'n/a'} | "
+            f"{text_bytes if text_bytes is not None else 'n/a'} | "
+            f"{obj_bytes if obj_bytes is not None else 'n/a'} | "
             f"{alloc if alloc is not None else 'n/a'} |"
         )
     for probe_id, (obj_size, text_size) in objects.items():

@@ -1,0 +1,56 @@
+// concat() must agree with the operator+ chain byte for byte, and the result must keep
+// the zero-overhead guarantees of the class.
+#include <fixed_string.hpp>
+
+#include <gtest/gtest.h>
+
+#include <string_view>
+#include <type_traits>
+
+namespace {
+
+constexpr fxstr::fixed_string<3> abc = "abc";
+constexpr fxstr::fixed_string<2> de = "de";
+constexpr fxstr::fixed_string<0> nothing = "";
+
+// Compile-time agreement with the operator+ chain.
+static_assert(fxstr::concat(abc, de) == "abcde");
+static_assert(fxstr::concat(abc, de).size() == 5);
+static_assert(fxstr::concat(abc, de).data()[5] == '\0');
+static_assert(fxstr::concat(abc, de) == abc + de);
+
+// Empty parts contribute nothing.
+static_assert(fxstr::concat(abc, nothing, de) == "abcde");
+static_assert(fxstr::concat(nothing, nothing).size() == 0);
+
+// Single characters and string literals.
+static_assert(fxstr::concat(abc, '!', de) == "abc!de");
+static_assert(fxstr::concat(abc, "-", de) == "abc-de");
+static_assert(fxstr::concat("x", abc) == "xabc");
+static_assert(fxstr::concat(abc, "") == "abc");
+
+// Wide characters use the same interface.
+constexpr fxstr::fixed_wstring<2> ab = L"ab";
+static_assert(fxstr::concat(ab, L"c") == L"abc");
+
+// The result keeps the zero-overhead guarantees.
+static_assert(sizeof(fxstr::concat(abc, de)) == 6);
+static_assert(std::is_trivially_copyable_v<decltype(fxstr::concat(abc, de))>);
+
+TEST(Concat, RuntimeOperandsUseTheConstexprOverload) {
+    const fxstr::fixed_string<3> left = abc;
+    const fxstr::fixed_string<2> right = de;
+    const auto joined = fxstr::concat(left, right);
+    EXPECT_EQ(joined.view(), "abcde");
+    EXPECT_EQ(joined.data()[5], '\0');
+}
+
+TEST(Concat, AgreesWithTheOperatorChainAtRuntime) {
+    const fxstr::fixed_string<3> left = abc;
+    const fxstr::fixed_string<2> right = de;
+    const auto chained = left + right;
+    const auto joined = fxstr::concat(left, right);
+    EXPECT_EQ(joined.view(), chained.view());
+}
+
+}  // namespace
