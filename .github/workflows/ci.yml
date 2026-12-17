@@ -248,3 +248,26 @@ jobs:
           pkg-config --exists fxstr
           g++ -std=c++20 $(pkg-config --cflags fxstr) ci/cmake-consumer/main.cpp -o pkg-consumer
           ./pkg-consumer
+
+  # Manual benchmark run: measures compile time, expanded lines, peak constexpr ops and
+  # object size with bench/measure.py. It never blocks a pull request.
+  bench:
+    name: bench (manual)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run the benchmark harness
+        run: python bench/measure.py --label ci-${{ github.sha }}
+
+      - name: Upload the results
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: bench/results/
