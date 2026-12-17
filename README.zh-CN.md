@@ -455,6 +455,60 @@ constexpr void swap(basic_fixed_string<CharT, N>& lhs, basic_fixed_string<CharT,
 
 ## 构建与测试
 
+测试使用 GoogleTest：
+
+```bash
+xmake f -y                        # Windows 上没有 MSVC 时改用 xmake f -p mingw -y
+xmake build fxstr_test example_01_unit_symbols example_02_http_request example_03_runtime_dispatch
+xmake run example_02_http_request
+xmake test
+```
+
+`--cxxstd=c++23`（或 `c++26`）可以切换测试与示例使用的标准：
+
+```bash
+xmake f -y --cxxstd=c++23
+```
+
+运行单个测试套件：
+
+```bash
+xmake run fxstr_test --gtest_filter='Search.*'
+```
+
+示例也可以用 CMake 构建：
+
+```bash
+cmake -S . -B build -DFXSTR_BUILD_EXAMPLES=ON
+cmake --build build
+./build/example_01_unit_symbols
+```
+
+| 文件 | 覆盖内容 |
+| ---- | -------- |
+| `test/construction_test.cpp` | 构造函数与 `deduction guide`（推导指引） |
+| `test/access_test.cpp` | 容量、元素访问、迭代器、子串 |
+| `test/search_test.cpp` | `starts_with`、`ends_with`、`contains`、`find`、`rfind`、`compare` |
+| `test/search_differential_test.cpp` | 用随机输入把查找函数与 `std::string_view` 逐项对比 |
+| `test/interop_test.cpp` | 拼接、比较、`swap`、哈希、格式化 |
+| `test/spec_test.cpp` | P3094R6 要求的成员类型、容量成员与函数签名 |
+| `test/concat_test.cpp` | `concat` 与 `operator+` 链的一致性（1.1.0 新增） |
+
+`test/negative/` 是一个小型 CMake 工程：其中每个片段都是必须编译失败的误用，只要有一个片段被接受，配置阶段就会失败。`ci/freestanding-check.cpp` 用 `-ffreestanding` 编译，目的相同。
+
 ## 项目结构
 
+```text
+include/fixed_string.hpp   库本身
+test/                      GoogleTest 测试套件与负例编译测试
+examples/                  单位符号、HTTP 请求行、运行期分发
+bench/                     编译期开销基准（探针、measure.py 与结果文件）
+ci/                        编译检查与 CMake 消费者
+cmake/                     包配置与 pkg-config 模板
+ports/fxstr/               vcpkg overlay port
+docs/                      设计文档与实施计划
+```
+
 ## 许可证
+
+MIT，见 [LICENSE](LICENSE)。
