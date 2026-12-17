@@ -402,6 +402,28 @@ static_assert(verb + " /index" == "GET /index");   // consteval 重载
 static_assert('#' + verb == "#GET");
 ```
 
+`fxstr::concat` 一次遍历拼出任意多个部分，开销随总字符数线性增长，而不是随链长平方增长。
+
+```cpp
+template <class... Parts>
+[[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept;   // fixed_string 与单字符参数
+template <class... Parts>
+[[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // 参数含字符串字面量时
+```
+
+- 参数可以是 `fixed_string`、字符数组（字符串字面量）或单个字符，字符须属于受支持的字符类型
+  （`char`、`wchar_t`、`char8_t`、`char16_t`、`char32_t`）；字符类型必须一致，且至少要有一个参数。
+  其他标量类型与指针会被拒绝。
+- 结果是 `fixed_string`，长度是各部分长度之和，在编译期算好。接收字面量的重载是 `consteval`，
+  与 `operator+` 的字面量重载一致，并要求每个数组部分以 NUL 结尾。
+
+```cpp
+constexpr fxstr::fixed_string<3> verb = "GET";
+constexpr fxstr::fixed_string<7> suffix = " /index";
+static_assert(fxstr::concat(verb, suffix) == "GET /index");
+static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
+```
+
 ### 比较
 
 ```cpp
@@ -536,6 +558,7 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | ---- | ----- | ------- |
 | `substr<Pos, Count>` | 提供 | 不提供 |
 | 查找函数 | 提供 | 不提供 |
+| `concat(...)` | 提供 | 不提供 |
 | `npos` | 提供 | 不提供 |
 | 非成员 `swap`（ADL） | 提供 | 不提供 |
 | `char8_t`、`char16_t`、`char32_t` 的流输出 | 专门的 `static_assert` 诊断 | 不提供 |

@@ -1,6 +1,6 @@
 -- fxstr: a single-header, standard-library-only fixed-capacity string for C++20.
 set_project("fxstr")
-set_version("1.0.1")
+set_version("1.1.0")
 
 add_rules("mode.debug", "mode.release")
 

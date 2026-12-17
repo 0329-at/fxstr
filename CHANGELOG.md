@@ -4,6 +4,22 @@ All notable changes to fxstr are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-17
+
+### Added
+
+- `fxstr::concat(...)`, a variadic concatenation that builds the result in a single pass.
+  It accepts `fixed_string` operands, string literals and single characters; when any
+  argument is a string literal the call is `consteval`, like the literal overloads of
+  `operator+`. Chaining `operator+` copies the whole prefix at every step, so
+  `concat(a, b, c)` is the linear alternative.
+
+### Changed
+
+- `operator+` and `substr()` now build their result in place, in one pass, instead of
+  copying through a temporary array and the iterator-pair constructor. Signatures,
+  `consteval` and `noexcept` are unchanged.
+
 ## [1.0.1] - 2026-12-06
 
 ### Fixed

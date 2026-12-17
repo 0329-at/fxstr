@@ -415,6 +415,31 @@ static_assert(verb + " /index" == "GET /index");   // consteval overload
 static_assert('#' + verb == "#GET");
 ```
 
+`fxstr::concat` joins any number of parts in a single pass, so the cost grows with the
+total number of characters instead of the square of the chain length.
+
+```cpp
+template <class... Parts>
+[[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept;   // fixed_string and char parts
+template <class... Parts>
+[[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // when a part is a string literal
+```
+
+- Parts are `fixed_string`s, character arrays (string literals) or single characters of the
+  supported character types (`char`, `wchar_t`, `char8_t`, `char16_t`, `char32_t`); all of
+  them must use the same character type, and there must be at least one. Other scalar types
+  and pointers are rejected.
+- The result is a `fixed_string` whose length is the sum of the part lengths, computed while
+  compiling. The overload that takes a literal is `consteval`, like the literal overloads of
+  `operator+`, and requires every array part to be NUL-terminated.
+
+```cpp
+constexpr fxstr::fixed_string<3> verb = "GET";
+constexpr fxstr::fixed_string<7> suffix = " /index";
+static_assert(fxstr::concat(verb, suffix) == "GET /index");
+static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
+```
+
 ### Comparison
 
 ```cpp
@@ -553,6 +578,7 @@ is compiled with `-ffreestanding` for the same reason.
 | ------- | ----- | ------- |
 | `substr<Pos, Count>` | provided | not provided |
 | Searching helpers | provided | not provided |
+| `concat(...)` | provided | not provided |
 | `npos` | provided | not provided |
 | Non-member `swap` (ADL) | provided | not provided |
 | Streams for `char8_t`, `char16_t`, `char32_t` | dedicated `static_assert` diagnostic | not provided |
