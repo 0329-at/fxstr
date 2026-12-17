@@ -114,6 +114,23 @@ inline constexpr std::size_t static_range_size = static_range_size_unknown;
 template <typename CharT, std::size_t M>
 inline constexpr std::size_t static_range_size<std::array<CharT, M>> = M;
 
+// Tag for the single-pass construction path shared by operator+, substr() and
+// fxstr::concat(): every part is copied straight into data_, with no temporary buffer
+// and no per-character contract check (the lengths are compile-time constants).
+struct concat_tag {};
+
+// Grants fxstr::concat access to the private single-pass constructors.
+struct fixed_string_access;
+
+// Describes one operand of the single-pass construction: its character type, its
+// length and where its characters are. Only the three supported operand kinds are
+// specialized (after the class); anything else is rejected by concat_part_like.
+template <typename T>
+struct concat_part;
+
+template <typename T>
+concept concat_part_like = requires { typename concat_part<T>::char_type; };
+
 }  // namespace detail
 
 /**
@@ -286,9 +303,7 @@ public:
     constexpr basic_fixed_string<CharT, Count> substr() const noexcept {
         static_assert(Pos <= N, "substr offset is past the end of the string");
         static_assert(Pos + Count <= N, "substr range extends past the end of the string");
-        CharT text[Count + 1]{};  // Count characters plus the trailing '\0'
-        std::ranges::copy_n(data_ + Pos, static_cast<difference_type>(Count), text);
-        return basic_fixed_string<CharT, Count>(text, text + Count);
+        return basic_fixed_string<CharT, Count>(detail::concat_tag{}, data_ + Pos, Count);
     }
 
     // ---------- Searching ----------
@@ -341,28 +356,19 @@ public:
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, N + N2>
     operator+(const basic_fixed_string& lhs, const basic_fixed_string<CharT, N2>& rhs) noexcept {
-        CharT text[N + N2 + 1]{};  // N + N2 characters plus the trailing '\0'
-        std::ranges::copy(lhs, text);
-        std::ranges::copy(rhs, text + N);
-        return basic_fixed_string<CharT, N + N2>(text, text + N + N2);
+        return basic_fixed_string<CharT, N + N2>(detail::concat_tag{}, lhs, rhs);
     }
 
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, N + 1> operator+(const basic_fixed_string& lhs,
                                                                 CharT rhs) noexcept {
-        CharT text[N + 2]{};  // N + 1 characters plus the trailing '\0'
-        std::ranges::copy(lhs, text);
-        text[N] = rhs;
-        return basic_fixed_string<CharT, N + 1>(text, text + N + 1);
+        return basic_fixed_string<CharT, N + 1>(detail::concat_tag{}, lhs, rhs);
     }
 
     FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
     constexpr friend basic_fixed_string<CharT, 1 + N>
     operator+(CharT lhs, const basic_fixed_string& rhs) noexcept {
-        CharT text[1 + N + 1]{};  // 1 + N characters plus the trailing '\0'
-        text[0] = lhs;
-        std::ranges::copy(rhs, text + 1);
-        return basic_fixed_string<CharT, 1 + N>(text, text + 1 + N);
+        return basic_fixed_string<CharT, 1 + N>(detail::concat_tag{}, lhs, rhs);
     }
 
     // fixed_string + literal: the literal's extent determines the result size.
@@ -371,10 +377,7 @@ public:
     consteval friend basic_fixed_string<CharT, N + N2 - 1>
     operator+(const basic_fixed_string& lhs, const CharT (&rhs)[N2]) noexcept {
         detail::expects(rhs[N2 - 1] == CharT{});
-        CharT text[N + N2]{};  // N + N2 - 1 characters plus the trailing '\0'
-        std::ranges::copy(lhs, text);
-        std::ranges::copy_n(rhs, static_cast<difference_type>(N2 - 1), text + N);
-        return basic_fixed_string<CharT, N + N2 - 1>(text, text + N + N2 - 1);
+        return basic_fixed_string<CharT, N + N2 - 1>(detail::concat_tag{}, lhs, rhs);
     }
 
     // literal + fixed_string
@@ -383,10 +386,7 @@ public:
     consteval friend basic_fixed_string<CharT, N1 + N - 1>
     operator+(const CharT (&lhs)[N1], const basic_fixed_string& rhs) noexcept {
         detail::expects(lhs[N1 - 1] == CharT{});
-        CharT text[N1 + N]{};  // N1 + N - 1 characters plus the trailing '\0'
-        std::ranges::copy_n(lhs, static_cast<difference_type>(N1 - 1), text);
-        std::ranges::copy(rhs, text + N1 - 1);
-        return basic_fixed_string<CharT, N1 + N - 1>(text, text + N1 + N - 1);
+        return basic_fixed_string<CharT, N1 + N - 1>(detail::concat_tag{}, lhs, rhs);
     }
 
     // ---------- Comparison ----------
@@ -445,7 +445,81 @@ public:
         return os;
     }
 #endif
+
+private:
+    friend struct detail::fixed_string_access;
+
+    // operator+ and substr() construct a different specialization than the one they are
+    // declared in, so every specialization is a friend to reach the private constructors.
+    template <typename, std::size_t>
+    friend class basic_fixed_string;
+
+    // Single-pass construction over a pack of parts. The caller guarantees that the
+    // part lengths add up to N; the static_assert keeps that honest.
+    template <typename... Parts>
+        requires(detail::concat_part_like<Parts> && ...)
+    constexpr explicit basic_fixed_string(detail::concat_tag, const Parts&... parts) noexcept
+        : data_{} {
+        static_assert((detail::concat_part<Parts>::length + ... + 0) == N,
+                      "fxstr: the parts do not add up to the length of the fixed_string");
+        CharT* out = data_;
+        (append_part(out, parts), ...);
+        *out = CharT{};
+    }
+
+    // The same path for a contiguous source of known length, used by substr().
+    constexpr explicit basic_fixed_string(detail::concat_tag, const CharT* first,
+                                          std::size_t count) noexcept
+        : data_{} {
+        for (std::size_t i = 0; i < count; ++i) {
+            data_[i] = first[i];
+        }
+        data_[count] = CharT{};
+    }
+
+    template <typename Part>
+    constexpr void append_part(CharT*& out, const Part& part) noexcept {
+        using trait = detail::concat_part<Part>;
+        const CharT* first = trait::data(part);
+        for (std::size_t i = 0; i < trait::length; ++i) {
+            *out++ = first[i];
+        }
+    }
 };
+
+namespace detail {
+
+template <typename CharT, std::size_t N>
+struct concat_part<basic_fixed_string<CharT, N>> {
+    using char_type = CharT;
+    static constexpr std::size_t length = N;
+    static constexpr const CharT* data(const basic_fixed_string<CharT, N>& part) noexcept {
+        return part.data();
+    }
+};
+
+template <typename CharT, std::size_t M>
+struct concat_part<CharT[M]> {
+    using char_type = CharT;
+    static constexpr std::size_t length = M - 1;
+    static constexpr const CharT* data(const CharT (&part)[M]) noexcept { return part; }
+};
+
+// A single character. The constraint keeps the specialization more specialized than the
+// primary template and limits it to the character types fxstr supports.
+template <typename CharT>
+    requires std::same_as<CharT, char> || std::same_as<CharT, wchar_t>
+#if defined(__cpp_char8_t)
+             || std::same_as<CharT, char8_t>
+#endif
+             || std::same_as<CharT, char16_t> || std::same_as<CharT, char32_t>
+struct concat_part<CharT> {
+    using char_type = CharT;
+    static constexpr std::size_t length = 1;
+    static constexpr const CharT* data(const CharT& part) noexcept { return &part; }
+};
+
+}  // namespace detail
 
 // ---------- Deduction guides ----------
 template <typename CharT, std::same_as<CharT>... Rest>
