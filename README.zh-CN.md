@@ -55,39 +55,6 @@ C++20 的 `NTTP` 要求参数是 `structural type`（结构化类型），而现
 add_includedirs("path/to/fxstr/include", { public = true })
 ```
 
-#### CMake（FetchContent）
-
-```cmake
-include(FetchContent)
-FetchContent_Declare(fxstr
-    GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG v1.0.1)
-FetchContent_MakeAvailable(fxstr)
-
-target_link_libraries(app PRIVATE fxstr::fxstr)
-```
-
-`concat` 需要 1.1.0，标签发布前请用 `GIT_TAG main` 或本地路径。
-
-#### 已安装的包（`find_package`）
-
-```cmake
-find_package(fxstr 1.0 CONFIG REQUIRED)
-target_link_libraries(app PRIVATE fxstr::fxstr)
-```
-
-#### vcpkg（`overlay port`，本地覆盖端口）
-
-```bash
-vcpkg install fxstr --overlay-ports=ports
-```
-
-#### pkg-config
-
-```bash
-c++ -std=c++20 app.cpp $(pkg-config --cflags fxstr)
-```
-
 ### 第一个例子
 
 用 `consteval`（立即函数）在编译期校验 IPv4：
@@ -138,7 +105,7 @@ static_assert(!is_valid_ipv4<"192.168.01.1">());
 | MSVC | 19.27（VS 2019 16.7） |
 | Apple Clang | 17.0（Xcode 16.3） |
 
-`std::format` 支持是可选的，`hosted`（宿主环境）构建且标准库提供 `<format>` 时启用，否则不声明 `std::formatter`（格式化器）特化；示例的输出用 fmt 格式化，不要求标准库提供 `<format>`。MSVC 19.27（及目前所有已发布版本）的逐字符形式无法推导长度。细节见「常见坑」。
+`std::format` 支持是可选的：标准库提供 `<format>` 时启用，否则不声明 `std::formatter`（格式化器）特化；示例的输出用 fmt 格式化，不要求标准库提供 `<format>`。MSVC 19.27（及目前所有已发布版本）的逐字符形式无法推导长度。细节见「常见坑」。
 
 ## 典型场景
 
@@ -296,10 +263,6 @@ static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
 
 不要求异常支持：启用异常时 `at()` 抛出 `std::out_of_range`，否则调用 `std::abort()`。常量求值期间违反前置条件是编译错误，运行期则终止进程。
 
-### freestanding
-
-使用 `-ffreestanding` 与 C++23 时，库不依赖 `hosted` 设施；标准库从 C++23 起才在 `freestanding`（独立环境）下提供 `<string_view>` 等头文件。此时头文件不包含 `<ostream>` 与 `<stdexcept>`，`at()` 被删除（对应提案里的 `// freestanding-deleted` 标注），也不声明 `operator<<` 与 `std::formatter`；即使标准库提供 `<format>`，`freestanding` 构建同样不声明 `std::formatter`。
-
 ### 与 P3094R6 的差异
 
 在 P3094R6 的基础上，fxstr 提供下表所列的扩展；其中非成员 `swap` 通过 ADL（参数依赖查找）找到。
@@ -312,7 +275,6 @@ static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
 | `npos` | 提供 | 不提供 |
 | 非成员 `swap`（ADL） | 提供 | 不提供 |
 | `char8_t`、`char16_t`、`char32_t` 的流输出 | 专门的 `static_assert` 诊断 | 不提供 |
-| 以 `std::array` 为源时的编译期尺寸检查 | 提供 | 不提供 |
 | 契约检查（`FXSTR_ASSERT`、`FXSTR_NO_CHECKS`） | 提供，可配置 | 只规定未定义行为 |
 
 字面量构造、比较与拼接在两者中都是 `consteval`，并且两者都依赖 `alias template` 的 CTAD。
@@ -323,7 +285,7 @@ static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
 
 ### 构造
 
-逐字符包、`consteval` 字面量、迭代器对与 C++23 的 `basic_fixed_string(std::from_range_t, R&&)`；长度可由字面量推导（`alias template` 的 CTAD）。
+逐字符包、`consteval` 字面量、迭代器对；长度可由字面量推导（`alias template` 的 CTAD）。
 
 ```cpp
 constexpr explicit basic_fixed_string(Chars... chars) noexcept;     // 逐字符包，正好 N 个
@@ -360,11 +322,11 @@ static_assert(fxstr::fixed_string<0>::empty);
 
 ### 元素访问
 
-读取单个字符；`operator[]` 不抛异常，违反前置条件由契约检查处理（默认终止，`FXSTR_NO_CHECKS` 下为未定义行为），`at()` 在 `freestanding` 下被删除。
+读取单个字符；`operator[]` 不抛异常，违反前置条件由契约检查处理（默认终止，`FXSTR_NO_CHECKS` 下为未定义行为）。
 
 ```cpp
 constexpr const_reference operator[](size_type pos) const;  // 前置条件 pos < N，由契约检查处理（默认终止）
-constexpr const_reference at(size_type pos) const;          // 越界抛 std::out_of_range；freestanding 下被删除
+constexpr const_reference at(size_type pos) const;          // 越界抛 std::out_of_range
 constexpr const_reference front() const;                    // 前置条件：非空
 constexpr const_reference back() const;                     // 前置条件：非空
 ```
@@ -507,7 +469,7 @@ static_assert(a == "abc");
 
 ### 哈希、格式化与流输出
 
-`std::hash` 与 `std::string_view` 共用实现，内容相同的字符串可以直接作无序容器的键；`hosted` 且标准库提供 `<format>` 时声明 `std::formatter`；`operator<<` 只在 `hosted` 构建提供。
+`std::hash` 与 `std::string_view` 共用实现，内容相同的字符串可以直接作无序容器的键；标准库提供 `<format>` 时声明 `std::formatter`，`operator<<` 始终提供。
 
 ```cpp
 template <class CharT, std::size_t N>
@@ -515,10 +477,10 @@ struct std::hash<fxstr::basic_fixed_string<CharT, N>> : std::hash<std::basic_str
 
 template <class CharT, std::size_t N>
 struct std::formatter<fxstr::basic_fixed_string<CharT, N>, CharT>
-    : std::formatter<std::basic_string_view<CharT>, CharT> {};  // hosted 且存在 <format> 时
+    : std::formatter<std::basic_string_view<CharT>, CharT> {};  // 存在 <format> 时
 
 friend std::basic_ostream<CharT>& operator<<(std::basic_ostream<CharT>& os,
-                                             const basic_fixed_string& str);  // 仅 hosted 构建
+                                             const basic_fixed_string& str);
 ```
 
 ```cpp
@@ -557,7 +519,6 @@ left.swap(right);   // left == "xyz"
 3. 不同长度是不同类型：`fixed_string<3>` 不能直接传给需要 `fixed_string<4>` 的形参；需要其他长度时，用字面量构造目标长度，从更长的字符串用 `substr<Pos, Count>()` 截取，或用迭代器对从运行期输入范围构造。
 4. 定义 `FXSTR_NO_CHECKS` 后违反前置条件是未定义行为：例如长度 3 的字符串调用 `operator[](5)` 不再触发检查，直接越界访问（`at()` 的越界处理不受该宏影响，仍抛 `std::out_of_range` 或终止进程）。
 5. `concat` 要求所有参数同一字符类型，且拒绝标量、指针，以及非字符类型的数组或 `fixed_string`。
-6. `freestanding` 下 `at()` 被删除：`-ffreestanding` 构建里调用 `at()` 是编译错误，改用 `operator[]` 或 `front()`/`back()`。
 
 ## 构建与测试
 
@@ -570,24 +531,10 @@ xmake run example_02_http_request
 xmake test
 ```
 
-`--cxxstd=c++23`（或 `c++26`）可以切换测试与示例使用的标准：
-
-```bash
-xmake f -y --cxxstd=c++23
-```
-
 运行单个测试套件：
 
 ```bash
 xmake run fxstr_test --gtest_filter='Search.*'
-```
-
-示例也可以用 CMake 构建（需要本机有 fmt 的 CMake 包）：
-
-```bash
-cmake -S . -B build -DFXSTR_BUILD_EXAMPLES=ON
-cmake --build build
-./build/example_01_unit_symbols
 ```
 
 | 文件 | 覆盖内容 |
@@ -600,7 +547,7 @@ cmake --build build
 | `test/spec_test.cpp` | P3094R6 要求的成员类型、容量成员与函数签名 |
 | `test/concat_test.cpp` | `concat` 与 `operator+` 链的一致性（1.1.0 新增） |
 
-`test/negative/` 是一个小型 CMake 工程：其中每个片段都是必须编译失败的误用，只要有一个片段被接受，配置阶段就会失败。`ci/freestanding-check.cpp` 用 `-ffreestanding` 编译，目的相同。
+`test/negative/` 是一个独立的 CMake 脚本：其中每个片段都是必须编译失败的误用，只要有一个片段被接受，配置阶段就会失败。用 `cmake -S test/negative -B negative` 运行。
 
 ## 项目结构
 
@@ -608,10 +555,6 @@ cmake --build build
 include/fixed_string.hpp   库本身
 test/                      GoogleTest 测试套件与负例编译测试
 examples/                  单位符号、HTTP 请求行、运行期分发
-bench/                     编译期开销基准：probe（探针）、measure.py 与结果文件
-ci/                        编译检查与 CMake 消费者
-cmake/                     包配置与 pkg-config 模板
-ports/fxstr/               vcpkg overlay port
 ```
 
 ## 许可证

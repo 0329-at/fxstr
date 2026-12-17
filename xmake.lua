@@ -8,18 +8,7 @@ add_rules("mode.debug", "mode.release")
 add_rules("plugin.compile_commands.autoupdate")
 
 set_warnings("all", "everything")
-
--- The library targets C++20 by default; the option lets CI build the tests and the
--- examples with a newer standard so that the C++23 feature (std::from_range) is
--- exercised by a real compiler instead of only being compiled out.
-option("cxxstd")
-    set_default("c++20")
-    set_values("c++20", "c++23", "c++26")
-    set_showmenu(true)
-    set_description("C++ standard used to build the tests and the examples")
-option_end()
-
-set_languages(get_config("cxxstd"))
+set_languages("c++20")
 
 -- Development dependencies of the opt-in test and example targets: GoogleTest for the
 -- suite and fmt for the examples' output (so they build without <format>). Both come from
@@ -33,11 +22,8 @@ add_requires("fmt 12.2.1", {optional = true})
 -- `fxstr::fixed_string name = "abc";` deduce the length. The probe below fails the
 -- configure step with a readable message when either is missing.
 local cxx20_probe = [[
-#include <compare>
 #include <concepts>
 #include <cstddef>
-#include <ranges>
-#include <string_view>
 
 template <typename CharT, std::size_t N>
 struct probe_string {

@@ -5,7 +5,6 @@
 #include <fixed_string.hpp>
 #include <gtest/gtest.h>
 
-#include <array>
 #include <compare>
 #include <cstddef>
 #include <string_view>
@@ -95,12 +94,5 @@ TEST(Spec, HashMatchesStringView) {
     constexpr text value = "hello";
     EXPECT_EQ(std::hash<text>{}(value), std::hash<std::basic_string_view<char>>{}(value.view()));
 }
-
-#if defined(__cpp_lib_containers_ranges)
-TEST(Spec, FromRangeAcceptsASizedRange) {
-    const fxstr::fixed_string<3> value(std::from_range, std::array<char, 3>{'a', 'b', 'c'});
-    EXPECT_EQ(value.view(), "abc");
-}
-#endif
 
 }  // namespace

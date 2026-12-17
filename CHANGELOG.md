@@ -22,8 +22,26 @@ All notable changes to fxstr are documented here. The format follows
 - The examples print through `fmt` instead of `std::format` (the test suite links `fmt`
   too), so a C++20 toolchain without `<format>` can build them. `fmt` and GoogleTest are
   optional development dependencies fetched by xmake; the header-only library itself
-  stays zero-dependency. Building the examples with CMake now needs `fmt`
-  (`find_package(fmt CONFIG REQUIRED)`).
+  stays zero-dependency.
+- The `cxxstd` option is gone: the library, tests and examples are built as C++20. The
+  CI workflow keeps the four-platform build matrix, the no-exceptions pair, the negative
+  compile tests and the sanitizers.
+- The header was run through the formatter and its top comment now lists `fxstr::concat`
+  among the extensions.
+
+### Removed
+
+- The CMake build and packaging files (`CMakeLists.txt`, `cmake/`), the vcpkg overlay
+  port (`ports/fxstr/`) and the CMake consumer under `ci/`. xmake is the single build
+  entry point; `xmake install` still installs the header and the licence files.
+- C++23 support: `std::from_range` construction and its deduction guide, the C++23 CI
+  job, and the `__cplusplus > 202302L` branches (`[[nodiscard("reason")]]`, deleted
+  allocation with a message). C++20 is the baseline.
+- Freestanding support: the `__STDC_HOSTED__` branches, the deleted `at()` in
+  freestanding builds and `ci/freestanding-check.cpp`. The standard library exposes
+  `<string_view>` and friends to freestanding code only from C++23 on.
+- `bench/` (the compile-time measurement harness and its results), the manual bench CI
+  job, `ci/header-check.cpp` and the design notes under `docs/`.
 
 ## [1.0.1] - 2026-12-06
 

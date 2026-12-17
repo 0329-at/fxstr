@@ -1,11 +1,11 @@
 # Negative compile tests: every snippet below is a misuse that the library must reject.
 # The configure step fails if one of the snippets compiles, so CI proves that the
-# diagnostics (literal length, substring bounds, character type, char8_t streams,
-# statically sized ranges and concat part types) are still enforced.
+# diagnostics (literal length, substring bounds, character type, char8_t streams and
+# concat part types) are still enforced.
 cmake_minimum_required(VERSION 3.20)
 project(fxstr_negative_tests LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 20 CACHE STRING "C++ standard used for the negative checks")
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -14,17 +14,11 @@ set(FXSTR_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../include"
     CACHE PATH "Directory that contains fixed_string.hpp")
 set(CMAKE_REQUIRED_INCLUDES "${FXSTR_INCLUDE_DIR}")
 
-function(fxstr_use_standard standard)
-    if(MSVC)
-        if(standard GREATER_EQUAL 23)
-            set(CMAKE_REQUIRED_FLAGS "/std:c++latest /EHsc" PARENT_SCOPE)
-        else()
-            set(CMAKE_REQUIRED_FLAGS "/std:c++20 /EHsc" PARENT_SCOPE)
-        endif()
-    else()
-        set(CMAKE_REQUIRED_FLAGS "-std=c++${standard}" PARENT_SCOPE)
-    endif()
-endfunction()
+if(MSVC)
+    set(CMAKE_REQUIRED_FLAGS "/std:c++20 /EHsc")
+else()
+    set(CMAKE_REQUIRED_FLAGS "-std=c++20")
+endif()
 
 # A snippet that compiles is a failure: the library accepted something it should reject.
 function(fxstr_expect_failure name)
@@ -35,8 +29,6 @@ function(fxstr_expect_failure name)
     endif()
     message(STATUS "[${name}] rejected as expected")
 endfunction()
-
-fxstr_use_standard(${CMAKE_CXX_STANDARD})
 
 # A literal whose extent is not exactly N + 1 cannot initialize fixed_string<N>.
 fxstr_expect_failure(FXSTR_LITERAL_LENGTH SOURCES [=[
@@ -95,29 +87,6 @@ int main() {
     (void)text;
 }
 ]=])
-
-# A statically sized range with the wrong size is rejected at compile time (C++23).
-if(CMAKE_CXX_STANDARD GREATER_EQUAL 23)
-    fxstr_use_standard(23)
-    fxstr_expect_failure(FXSTR_FROM_RANGE_ARRAY_MISMATCH SOURCES [=[
-#include <array>
-#include <fixed_string.hpp>
-int main() {
-    fxstr::fixed_string<3> text(std::from_range, std::array<char, 2>{'a', 'b'});
-    (void)text;
-}
-]=])
-
-    # The range constructor only accepts ranges over the same character type.
-    fxstr_expect_failure(FXSTR_RANGE_VALUE_MISMATCH SOURCES [=[
-#include <array>
-#include <fixed_string.hpp>
-int main() {
-    fxstr::fixed_string<2> text(std::from_range, std::array<int, 2>{1, 2});
-    (void)text;
-}
-]=])
-endif()
 
 # concat() with no arguments cannot deduce the character type.
 fxstr_expect_failure(FXSTR_CONCAT_EMPTY SOURCES [=[

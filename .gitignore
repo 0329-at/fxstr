@@ -17,12 +17,3 @@ compile_commands.json
 
 # Local scratch files
 .tmp_*
-
-# Local CMake build trees, install prefixes and vcpkg output
-build-cmake/
-consumer/
-install/
-vcpkg_installed/
-
-# Superpowers SDD scratch workspace (ledgers, briefs, review packages)
-.superpowers/

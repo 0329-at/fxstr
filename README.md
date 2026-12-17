@@ -10,11 +10,6 @@ A zero-dependency, header-only C++20 library providing the P3094R6
 `fixed_string` interface. The capacity is part of the type, so a string can be passed as a
 non-type template parameter and validated while the program is compiled.
 
-The class also works in a freestanding implementation from C++23 on. In that mode the header
-does not include `<ostream>` or `<stdexcept>`, `at()` is unavailable (the proposal marks it
-freestanding-deleted), and neither `operator<<` nor the `std::formatter` specialization is
-declared. See [Freestanding](#freestanding).
-
 ```cpp
 #include <cstdint>
 #include <fixed_string.hpp>
@@ -90,17 +85,6 @@ the only option there; GCC and Clang deduce both forms.
 The configure step runs a small probe and stops with a readable message when the compiler
 is older than the table above.
 
-### Freestanding
-
-With `-ffreestanding` and C++23 the library builds without the hosted facilities; the
-standard library exposes `<string_view>` and friends to freestanding code from C++23 on.
-In that mode:
-
-- `at()` is deleted, as the proposal's `// freestanding-deleted` note requires;
-- the `operator<<` overload and the `std::formatter` specialization are not declared.
-
-`ci/freestanding-check.cpp` is compiled with `-ffreestanding` in CI to keep that promise.
-
 ## Installation
 
 ### Copy the header
@@ -114,37 +98,6 @@ In that mode:
 
 ```lua
 add_includedirs("path/to/fxstr/include", { public = true })
-```
-
-### CMake
-
-```cmake
-include(FetchContent)
-FetchContent_Declare(fxstr
-    GIT_REPOSITORY https://github.com/0329-at/fxstr.git
-    GIT_TAG v1.0.1)
-FetchContent_MakeAvailable(fxstr)
-
-target_link_libraries(app PRIVATE fxstr::fxstr)
-```
-
-Installed package:
-
-```cmake
-find_package(fxstr 1.0 CONFIG REQUIRED)
-target_link_libraries(app PRIVATE fxstr::fxstr)
-```
-
-### vcpkg (overlay port)
-
-```bash
-vcpkg install fxstr --overlay-ports=ports
-```
-
-### pkg-config
-
-```bash
-c++ -std=c++20 app.cpp $(pkg-config --cflags fxstr)
 ```
 
 ## Usage
@@ -231,9 +184,6 @@ consteval basic_fixed_string(const CharT (&text)[N + 1]) noexcept;
 
 template <std::input_iterator It, std::sentinel_for<It> S>
 constexpr basic_fixed_string(It first, S last);
-
-template <std::ranges::input_range R>
-constexpr basic_fixed_string(std::from_range_t, R&& range);          // C++23
 ```
 
 - **Per-character form** — one argument per character; the count must equal `N`.
@@ -241,7 +191,6 @@ constexpr basic_fixed_string(std::from_range_t, R&& range);          // C++23
   literal's length must equal `N`.
 - **Iterator pair** — copies exactly `N` characters and accepts single-pass input
   iterators; it is a precondition that the range contains exactly `N` characters.
-- **Range** — the same contract behind `std::from_range`, available with C++23 ranges.
 - The copy constructor and copy assignment are defaulted; the type is trivially copyable.
 
 ```cpp
@@ -277,14 +226,14 @@ static_assert(fxstr::fixed_string<0>::empty);
 
 ```cpp
 constexpr const_reference operator[](size_type pos) const;
-constexpr const_reference at(size_type pos) const;   // freestanding-deleted
+constexpr const_reference at(size_type pos) const;
 constexpr const_reference front() const;
 constexpr const_reference back() const;
 ```
 
 - `operator[]` does not check; `pos < N` is a precondition.
 - `at` throws `std::out_of_range` when exceptions are enabled, calls `std::abort()` when
-  they are disabled, and is deleted in a freestanding build.
+  they are disabled.
 - `front` and `back` require a non-empty string.
 
 ```cpp
@@ -543,21 +492,6 @@ xmake run example_02_http_request
 xmake test
 ```
 
-`--cxxstd=c++23` (or `c++26`) switches the tests and the examples to another standard:
-
-```bash
-xmake f -y --cxxstd=c++23
-```
-
-The examples are also buildable with CMake (they need a fmt package, found with
-`find_package(fmt CONFIG REQUIRED)`):
-
-```bash
-cmake -S . -B build -DFXSTR_BUILD_EXAMPLES=ON
-cmake --build build
-./build/example_01_unit_symbols
-```
-
 ## Tests
 
 The test suite uses GoogleTest and fmt, which xmake installs automatically:
@@ -577,9 +511,9 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | `test/spec_test.cpp` | the member types, capacity members and signatures required by P3094R6 |
 | `test/concat_test.cpp` | `concat` agrees with the `operator+` chain |
 
-`test/negative/` is a small CMake project whose snippets are all misuses that must fail to
-compile; the configure step fails if one of them is accepted. `ci/freestanding-check.cpp`
-is compiled with `-ffreestanding` for the same reason.
+`test/negative/` is a standalone CMake script whose snippets are all misuses that must fail
+to compile; the configure step fails if one of them is accepted.
+`cmake -S test/negative -B negative` runs it.
 
 ## Differences from P3094R6
 
@@ -591,7 +525,6 @@ is compiled with `-ffreestanding` for the same reason.
 | `npos` | provided | not provided |
 | Non-member `swap` (ADL) | provided | not provided |
 | Streams for `char8_t`, `char16_t`, `char32_t` | dedicated `static_assert` diagnostic | not provided |
-| Compile-time size check for `std::array` sources | provided | not provided |
 | Contract checks (`FXSTR_ASSERT`, `FXSTR_NO_CHECKS`) | provided, configurable | unspecified behaviour only |
 
 Literal construction, comparison and concatenation are `consteval` in both, and both
@@ -603,10 +536,6 @@ require alias-template CTAD.
 include/fixed_string.hpp   the library
 test/                      GoogleTest suite and the negative compile tests
 examples/                  unit symbols, HTTP request line, runtime dispatch
-bench/                     compile-time benchmark: probes, measure.py and results
-ci/                        compile checks and the CMake consumer
-cmake/                     package configuration and pkg-config template
-ports/fxstr/               vcpkg overlay port
 ```
 
 ## License

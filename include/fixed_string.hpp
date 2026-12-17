@@ -6,56 +6,34 @@
 // The interface follows the P3094R6 proposal. The extensions are substr<Pos, Count>(),
 // fxstr::concat() and the searching helpers (starts_with, ends_with, contains, find, rfind,
 // compare).
-// from_range construction and the std::formatter specialization are guarded by feature-test
-// macros, so the header also builds with C++20 standard libraries that ship less than C++23.
-// Stream output and the std::out_of_range path of at() are hosted-only: a freestanding build
-// gets the rest of the class without <ostream> or <stdexcept>.
+// The std::formatter specialization is guarded by a feature-test macro, so the header also
+// builds with C++20 standard libraries that do not ship <format> yet.
 // Literal construction, comparison and concatenation are consteval, exactly as the
 // proposal specifies.
 #pragma once
 
 #include <algorithm>
-#include <array>
 #include <cassert>
 #include <compare>
 #include <concepts>
 #include <cstddef>
 #include <cstdlib>
 #include <iterator>
-#include <ranges>
+#include <ostream>
+#include <stdexcept>
 #include <string_view>
 #include <type_traits>
-#include <utility>
-
-// The stream overload and at()'s std::out_of_range path are hosted features. In a
-// freestanding build the header declares neither, so the rest of the class is usable
-// without <ostream> or <stdexcept> (as in the P3094R6 freestanding requirements).
-#if __STDC_HOSTED__
-#include <ostream>
-#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
-#include <stdexcept>
-#define FXSTR_HAS_OUT_OF_RANGE 1
-#endif
-#endif
 
 // <format> is optional: with a C++20 toolchain that does not ship it yet, the header
 // still provides everything else; only the std::formatter specialization is dropped.
-// A freestanding build skips it as well: the formatter is a hosted facility.
-#if __STDC_HOSTED__ && defined(__has_include)
+#if defined(__has_include)
 #if __has_include(<format>)
 #include <format>
 #define FXSTR_HAS_FORMAT 1
 #endif
-#elif __STDC_HOSTED__
+#else
 #include <format>
 #define FXSTR_HAS_FORMAT 1
-#endif
-
-// C++26 supports [[nodiscard("reason")]]; older standards fall back to a plain [[nodiscard]].
-#if __cplusplus > 202302L
-#define FXSTR_NODISCARD(message) [[nodiscard(message)]]
-#else
-#define FXSTR_NODISCARD(message) [[nodiscard]]
 #endif
 
 // Contract checks are configurable per build:
@@ -100,7 +78,7 @@ constexpr void expects([[maybe_unused]] bool condition) {
 // Runtime-only failure path for at(). It lives outside the constexpr function on
 // purpose: a throw inside a constexpr function makes GCC 11 + PIE emit a text
 // relocation against the exception's typeinfo, which the linker rejects.
-#if defined(FXSTR_HAS_OUT_OF_RANGE)
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
 [[noreturn]] inline void throw_out_of_range() { throw std::out_of_range("basic_fixed_string::at"); }
 #endif
 
@@ -108,17 +86,6 @@ constexpr void expects([[maybe_unused]] bool condition) {
 // turn a misuse into one readable static_assert instead of a page of overload notes.
 template <typename>
 inline constexpr bool dependent_false = false;
-
-// Size of a range type when it is encoded in the type itself. Ranges without a static
-// size report `unknown`, so only statically known mismatches fail the assertion in the
-// from_range constructor; everything else is still checked while copying.
-inline constexpr std::size_t static_range_size_unknown = static_cast<std::size_t>(-1);
-
-template <typename Range>
-inline constexpr std::size_t static_range_size = static_range_size_unknown;
-
-template <typename CharT, std::size_t M>
-inline constexpr std::size_t static_range_size<std::array<CharT, M>> = M;
 
 // Tag for the single-pass construction path shared by operator+, substr() and
 // fxstr::concat(): every part is copied straight into data_, with no temporary buffer
@@ -180,18 +147,10 @@ public:
     // which is what allows it to be used as a non-type template parameter.
     CharT data_[N + 1] = {};
 
-    // C++26 allows deleting allocation with a reason; on older standards the message
-    // is not available but the overloads are still deleted. Only the ordinary new is
-    // removed: placement new must stay available so containers can store the object.
-#if __cplusplus > 202302L
-    void* operator new(std::size_t) = delete (
-        "fixed_string stores its characters inside the object; heap allocation is unnecessary");
-    void* operator new[](std::size_t) = delete (
-        "fixed_string stores its characters inside the object; heap allocation is unnecessary");
-#else
+    // Only the ordinary new is removed: placement new must stay available so containers
+    // can store the object.
     void* operator new(std::size_t) = delete;
     void* operator new[](std::size_t) = delete;
-#endif
 
     // ---------- Type aliases ----------
     using value_type = CharT;
@@ -234,26 +193,6 @@ public:
         detail::expects(out == data_ + N);
     }
 
-    // From a range (C++23 std::from_range; not declared when the library lacks it).
-    // Any input range is accepted, sized or not: the count is checked while copying.
-#if defined(__cpp_lib_containers_ranges)
-    template <std::ranges::input_range R>
-        requires std::same_as<std::ranges::range_value_t<R>, CharT>
-    constexpr basic_fixed_string(std::from_range_t, R&& range) {
-        // A std::array carries its size in the type, so a mismatch is reported as a
-        // readable compile error instead of a runtime contract failure.
-        static constexpr std::size_t known_size = detail::static_range_size<std::remove_cvref_t<R>>;
-        static_assert(known_size == detail::static_range_size_unknown || known_size == N,
-                      "fxstr: the source array has a different size than the fixed_string");
-        auto out = data_;
-        for (auto&& value : std::forward<R>(range)) {
-            detail::expects(out != data_ + N);
-            *out++ = value;
-        }
-        detail::expects(out == data_ + N);
-    }
-#endif
-
     constexpr basic_fixed_string(const basic_fixed_string&) noexcept = default;
     constexpr basic_fixed_string& operator=(const basic_fixed_string&) noexcept = default;
 
@@ -285,10 +224,9 @@ public:
         return data()[pos];
     }
 
-#if __STDC_HOSTED__
     [[nodiscard]] constexpr const_reference at(size_type pos) const {
         if (pos >= N) {
-#if defined(FXSTR_HAS_OUT_OF_RANGE)
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
             detail::throw_out_of_range();
 #else
             std::abort();  // exceptions disabled: terminate instead of throwing
@@ -296,11 +234,6 @@ public:
         }
         return data()[pos];
     }
-#else
-    // freestanding-deleted, as in P3094R6: at() reports std::out_of_range, and
-    // <stdexcept> is not available in a freestanding implementation.
-    constexpr const_reference at(size_type) const = delete;
-#endif
 
     [[nodiscard]] constexpr const_reference front() const {
         detail::expects(N != 0);
@@ -329,7 +262,7 @@ public:
     // Substring: both the offset and the length are template parameters; omitting Count
     // takes the rest of the string (an extension over P3094).
     template <size_type Pos = 0, size_type Count = N - Pos>
-    FXSTR_NODISCARD("substr returns a new string; ignoring the result is pointless")
+    [[nodiscard]]
     constexpr basic_fixed_string<CharT, Count> substr() const noexcept {
         static_assert(Pos <= N, "substr offset is past the end of the string");
         static_assert(Pos + Count <= N, "substr range extends past the end of the string");
@@ -383,19 +316,19 @@ public:
 
     // ---------- Concatenation: the result size is computed at compile time ----------
     template <std::size_t N2>
-    FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
+    [[nodiscard]]
     constexpr friend basic_fixed_string<CharT, N + N2>
     operator+(const basic_fixed_string& lhs, const basic_fixed_string<CharT, N2>& rhs) noexcept {
         return detail::fixed_string_access::make<CharT, N + N2>(lhs, rhs);
     }
 
-    FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
+    [[nodiscard]]
     constexpr friend basic_fixed_string<CharT, N + 1> operator+(const basic_fixed_string& lhs,
                                                                 CharT rhs) noexcept {
         return detail::fixed_string_access::make<CharT, N + 1>(lhs, rhs);
     }
 
-    FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
+    [[nodiscard]]
     constexpr friend basic_fixed_string<CharT, 1 + N>
     operator+(CharT lhs, const basic_fixed_string& rhs) noexcept {
         return detail::fixed_string_access::make<CharT, 1 + N>(lhs, rhs);
@@ -403,7 +336,7 @@ public:
 
     // fixed_string + literal: the literal's extent determines the result size.
     template <std::size_t N2>
-    FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
+    [[nodiscard]]
     consteval friend basic_fixed_string<CharT, N + N2 - 1>
     operator+(const basic_fixed_string& lhs, const CharT (&rhs)[N2]) noexcept {
         detail::expects(rhs[N2 - 1] == CharT{});
@@ -412,7 +345,7 @@ public:
 
     // literal + fixed_string
     template <std::size_t N1>
-    FXSTR_NODISCARD("concatenation returns a new string; ignoring the result is pointless")
+    [[nodiscard]]
     consteval friend basic_fixed_string<CharT, N1 + N - 1>
     operator+(const CharT (&lhs)[N1], const basic_fixed_string& rhs) noexcept {
         detail::expects(lhs[N1 - 1] == CharT{});
@@ -445,7 +378,6 @@ public:
     }
 
     // ---------- Stream output ----------
-#if __STDC_HOSTED__
     friend std::basic_ostream<CharT>& operator<<(std::basic_ostream<CharT>& os,
                                                  const basic_fixed_string& str) {
         // The standard library defines character streams only for char and wchar_t; the
@@ -474,7 +406,6 @@ public:
             "char32_t; convert the string with std::string(str.begin(), str.end()) first");
         return os;
     }
-#endif
 
 private:
     // The single-pass constructors below are reached only through
@@ -592,11 +523,6 @@ basic_fixed_string(CharT, Rest...) -> basic_fixed_string<CharT, 1 + sizeof...(Re
 template <typename CharT, std::size_t N>
 basic_fixed_string(const CharT (&str)[N]) -> basic_fixed_string<CharT, N - 1>;
 
-#if defined(__cpp_lib_containers_ranges)
-template <typename CharT, std::size_t N>
-basic_fixed_string(std::from_range_t, std::array<CharT, N>) -> basic_fixed_string<CharT, N>;
-#endif
-
 // ---------- Variadic concatenation: one pass over all parts ----------
 
 // Parts are fixed_strings or single characters of a supported character type: usable at
@@ -664,6 +590,4 @@ struct std::formatter<fxstr::basic_fixed_string<CharT, N>, CharT>
 };
 #endif
 
-#undef FXSTR_NODISCARD
 #undef FXSTR_HAS_FORMAT
-#undef FXSTR_HAS_OUT_OF_RANGE

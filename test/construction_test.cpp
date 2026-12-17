@@ -8,7 +8,6 @@
 
 #include <gtest/gtest.h>
 
-#include <array>
 #include <iterator>
 #include <sstream>
 #include <string>
@@ -77,14 +76,6 @@ TEST(Construction, Copy) {
     const fixed_string<3> copy = source;
     EXPECT_EQ(copy, source);
 }
-
-#if defined(__cpp_lib_containers_ranges)
-TEST(Construction, FromRange) {
-    const std::array<char, 3> characters{'x', 'y', 'z'};
-    const fixed_string<3> text(std::from_range, characters);
-    EXPECT_EQ(text.view(), "xyz");
-}
-#endif
 
 TEST(Construction, WideCharacters) {
     constexpr fxstr::fixed_wstring text = L"wide";
