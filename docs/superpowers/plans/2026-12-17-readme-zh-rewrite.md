@@ -432,7 +432,7 @@ git commit -m "docs: write the scenario and design sections in Chinese"
 
 - [ ] **Step 1: 写「API 速查」**
 
-按用途分 11 组，每组给**用途一句话 + 该组的签名清单**（可以列全该组成员，但不逐成员展开说明文字），**不链 `README.md`**：
+按用途分 11 组，每组给**用途一句话 + 该组的签名清单 + 该组原有的可运行示例**（示例逐字保留自旧 README，只允许把注释改成中文；签名清单可以列全该组成员，但不逐成员展开说明文字），**不链 `README.md`**：
 
 1. 构造：逐字符包、`consteval` 字面量、迭代器对、`std::from_range`（C++23）；长度可由字面量推导（`alias template` 的类模板实参推导）。
 2. 容量：`size` / `length` / `max_size` / `empty` 是静态数据成员（`std::integral_constant` / `std::bool_constant`），既可当值也可当调用。
