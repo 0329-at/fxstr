@@ -510,7 +510,7 @@ git commit -m "docs: add the API quick reference and pitfalls sections in Chines
 include/fixed_string.hpp   库本身
 test/                      GoogleTest 测试套件与负例编译测试
 examples/                  单位符号、HTTP 请求行、运行期分发
-bench/                     编译期开销基准（探针、measure.py 与结果文件）
+bench/                     编译期开销基准：probe（探针）、measure.py 与结果文件
 ci/                        编译检查与 CMake 消费者
 cmake/                     包配置与 pkg-config 模板
 ports/fxstr/               vcpkg overlay port
