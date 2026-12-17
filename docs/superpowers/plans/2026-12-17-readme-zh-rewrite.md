@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- 只改 `README.zh-CN.md`；`README.md`、CHANGELOG、代码、构建配置、测试一律不动（`git diff --stat` 只应出现 `README.zh-CN.md`）。
+- 只改 `README.zh-CN.md`，外加 `README.md` 的 Compile-time semantics 一节（仅修正事实错误的示例与说明，见 Task 3）；CHANGELOG、代码、构建配置、测试一律不动。
 - 所有代码示例**逐字保留**，只允许把注释改成中文；新增示例必须同步进校验 TU。
 - 与 P3094R6 的差异表、配置宏表、环境要求表的数值与内容不变。
 - 不引入实现尚未支持的新断言。
@@ -354,6 +354,7 @@ git commit -m "docs: write the motivation and quick start sections in Chinese"
 **Files:**
 
 - Modify: `README.zh-CN.md`（填充 `## 典型场景`、`## 设计要点`）
+- Modify: `README.md`（仅修正 Compile-time semantics 一节的错误示例与说明）
 
 **Interfaces:**
 
@@ -373,11 +374,28 @@ git commit -m "docs: write the motivation and quick start sections in Chinese"
 必须包含以下小节（用 `###` 标题）：
 
 1. **类型模型与硬约束**（用表格）：`data_` 公开且是唯一数据成员、`sizeof == N + 1`、trivially copyable、standard layout、无默认构造、不可变、值语义、删除 `operator new` / `operator new[]`（保留 placement new）。
-2. **编译期语义与 `consteval` 边界**：字面量构造、接收字面量的拼接与比较都是 `consteval`；运行期怎么绕——迭代器对构造、先有 `constexpr` 常量再拷贝、通过 `view()` 比较。
+2. **编译期语义与 `consteval` 边界**（按核实后的规则写，**不要**沿用旧 README 的错误示例）：`consteval` 调用要求实参是常量表达式。用字面量构造运行期对象是允许的（`fxstr::fixed_string<3> a{"abc"};` 与 `b("abc")` 都能编译）；真正编译失败的是用**运行期对象**去拼字面量或比字面量（`runtime_value + "de"`、`runtime_value == "abc"` 报 `call to consteval function ... is not a constant expression`）。运行期可用的写法：迭代器对构造、先有 `constexpr` 常量再拷贝、通过 `view()` 比较。
 3. **单遍构造与 `concat`**（1.1.0 新增）：链式 `operator+` 每一步都把已有全部字符拷进新值，总拷贝量随链长平方增长；`concat` 一次遍历拼出结果，随总字符数线性增长。给出 `concat` 两个重载的签名与参数规则（`fixed_string` / 字符数组 / 单字符；同一字符类型；至少一个参数；非字符类型被拒；含字符数组时是 `consteval` 且要求每个数组部分以 NUL 结尾）。**不写** accessor、`concat_part` 等实现细节。
 4. **契约检查**：`FXSTR_ASSERT`（默认 `assert`）、`FXSTR_NO_CHECKS`（完全去掉检查，违反前置条件即未定义行为）；常量求值期间违反前置条件是编译错误，运行期终止进程；`at()` 启用异常时抛 `std::out_of_range`，否则 `std::abort()`。
 5. **freestanding**：`-ffreestanding` + C++23 下不包含 `<ostream>` / `<stdexcept>`，`at()` 被删除，不声明 `operator<<` 与 `std::formatter`。
 6. **与 P3094R6 的差异**：原样保留差异表（`substr<Pos, Count>`、查找函数、`concat(...)`、`npos`、非成员 `swap`（ADL）、三种宽字符的流输出诊断、`std::array` 源的编译期尺寸检查、契约检查）。
+
+- [ ] **Step 2b: 修正 `README.md` 的 Compile-time semantics 一节**
+
+把该节的三行示例换成核实过的版本，并把「A `fixed_string` therefore cannot be built from a literal at runtime」改成准确表述：
+
+```cpp
+fxstr::fixed_string<3> a{"abc"};   // ok: the literal makes the consteval call a constant expression
+
+void f(fxstr::fixed_string<3> runtime_value)
+{
+    auto bad = runtime_value + "de";         // error: consteval call is not a constant expression
+    bool bad2 = runtime_value == "abc";      // error: same
+    bool ok = runtime_value.view() == "abc"; // ok: compare through view()
+}
+```
+
+说明文字改成：literal 构造、接收字面量的拼接与比较都是 `consteval`，因此它们要求实参是常量表达式；用运行期对象拼字面量或比字面量会编译失败。
 
 - [ ] **Step 3: 校验**
 
@@ -434,7 +452,7 @@ git commit -m "docs: write the scenario and design sections in Chinese"
 
 六条，每条一句话加一行示例或说明：
 
-1. 运行期不能直接用字面量构造（`consteval`）——用迭代器对，或先有 `constexpr` 常量再拷贝。
+1. `consteval` 调用要求实参是常量表达式：用字面量构造运行期对象没问题，但用**运行期对象**拼字面量或比字面量会编译失败——改用 `view()` 比较，或先有 `constexpr` 常量再拷贝。
 2. MSVC 19.27 逐字符形式（`fixed_string{'a', 'b'}`）无法推导长度，只能显式给出；GCC 与 Clang 两种写法都能推导。
 3. 不同长度是不同类型——转换用 `substr<Pos, Count>()` 或迭代器对构造。
 4. `FXSTR_NO_CHECKS` 下违反前置条件是未定义行为。
@@ -581,7 +599,7 @@ git diff --name-only <Task1 的父提交>..HEAD
 git status --short
 ```
 
-Expected: `git diff --name-only` 只列出 `README.zh-CN.md`；工作树干净（`build-cmake/` 被 `.gitignore` 忽略，不会出现）。
+Expected: `git diff --name-only` 只列出 `README.zh-CN.md` 与 `README.md`；工作树干净（`build-cmake/` 被 `.gitignore` 忽略，不会出现）。
 
 - [ ] **Step 5: 通读一遍并提交（若 Step 1–4 发现问题已修正）**
 
@@ -594,6 +612,16 @@ git commit -m "docs: finalize the rewritten Chinese README"
 
 Expected: 若 Step 1–4 未发现任何问题，本步无改动可提交——在报告里说明「无需提交」。
 
+- [ ] **Step 6: 本地跑一次 GoogleTest 套件（用户要求）**
+
+```powershell
+xmake f -y -m release --toolchain=mingw
+xmake build -y fxstr_test
+xmake run fxstr_test
+```
+
+Expected: 测试全部通过。这是对库本身的回归确认——文档改动不应影响它。若失败且原因与文档改动无关（例如依赖安装失败），**如实记录在报告里，不要顺手改代码或构建配置**。
+
 ---
 
 ## 完成标准
@@ -602,4 +630,5 @@ Expected: 若 Step 1–4 未发现任何问题，本步无改动可提交——�
 2. 校验 TU 在 C++20 与 C++23 下 `-fsyntax-only` 均通过（示例逐字保留）。
 3. 术语双向核对通过：用中文的词没有被写成英文，该保留英文的词没有被翻译。
 4. 全文没有实现细节、本机环境限制、过程文档；速查表不链 `README.md`；安装示例钉 `v1.0.1` 并带 1.1.0 说明。
-5. `git diff --stat` 显示全程只改过 `README.zh-CN.md`。
+5. `git diff --stat` 显示全程只改过 `README.zh-CN.md` 与 `README.md` 的 Compile-time semantics 一节。
+6. 重写完成后本地跑一次 GoogleTest 套件并记录结果（见 Task 6 Step 6）。
