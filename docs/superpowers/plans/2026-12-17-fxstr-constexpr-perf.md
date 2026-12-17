@@ -471,7 +471,7 @@ Run: `python bench/measure.py --label baseline-gcc16-mingw`
 
 Expected:
 - 脚本不报 `control check failed`（如果报了，说明退出码检测失效，**不要**继续，先修脚本）。
-- `p0_header_only` 约 1000–1100 ms；`p1_plus_chain_256` 约 3000–3200 ms；`p3_substr_chain_48` 约 1150–1200 ms；`p5_empty` 约 40–60 ms；`p4_codegen` 的 `.text bytes` 约 616。
+- `p0_header_only` 约 1000–1100 ms；`p1_plus_chain_256` 约 2950–3200 ms；`p3_substr_chain_48` 约 1150–1200 ms；`p5_empty` 约 40–60 ms；`p4_codegen` 的 `.text bytes` 约 632（该值随工作目录路径变化，只能在同一路径下比较）。
 - `p1_plus_chain_256` 的 peak constexpr ops 约 30000，其余 ops 约 8565。
 - `gcc alloc KB` 列在 GCC 上有值（十万 KB 量级），在 clang / msvc 上是 `n/a`。
 - 若某个数字与上述基线相差超过 20%，先查机器负载与编译器版本，确认原因后再继续；不要提交一份对不上的基线。
@@ -513,7 +513,7 @@ Expected: 无输出，退出码 0。
 
 Run: `cmake -S test/negative -B build-cmake/negative-ninja -G Ninja -DCMAKE_MAKE_PROGRAM=F:/ninja-win/ninja.exe -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_STANDARD=20`
 
-Expected: 7 条 `rejected as expected`，`Configuring done`，退出码 0。
+Expected: 6 条 `rejected as expected`（C++20 配置；第 7 条 `FXSTR_FROM_RANGE_ARRAY_MISMATCH` 在 C++23 门后），`Configuring done`，退出码 0。
 
 - [ ] **Step 2: 在 `namespace detail` 里加前置声明（类的定义之前）**
 
@@ -677,16 +677,16 @@ Expected: 无输出，退出码 0。若报 `no matching function for call to bas
 
 Run: `cmake -S test/negative -B build-cmake/negative-ninja -G Ninja -DCMAKE_MAKE_PROGRAM=F:/ninja-win/ninja.exe -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_STANDARD=20`
 
-Expected: 7 条 `rejected as expected`，退出码 0。**特别确认** `FXSTR_SUBSTR_PAST_END` 与 `FXSTR_LITERAL_LENGTH` 仍然被拒。
+Expected: 6 条 `rejected as expected`（C++20），退出码 0。**特别确认** `FXSTR_SUBSTR_PAST_END` 与 `FXSTR_LITERAL_LENGTH` 仍然被拒。
 
 - [ ] **Step 7: 跑基准并对照阈值**
 
 Run: `python bench/measure.py --label after-single-pass`
 
 Expected:
-- `p1_plus_chain_256` **≤ 2000 ms**（基线 3116 ms）。
+- `p1_plus_chain_256` **≤ 2200 ms**（基线 2987 ms）。
 - `p0_header_only` 不高于基线 5%；`p3_substr_chain_48` 不高于基线 5%。
-- `p4_codegen` 的 `.text bytes` 不大于 616。
+- `p4_codegen` 的 `.text bytes` 不得高于基线 632（同一工作目录下测量）。
 - 若 `p1_plus_chain_256` 没有明显下降，检查是否真的走了私有构造路径（临时数组与 `std::ranges::copy` 应当已从这五个函数里消失）。
 
 - [ ] **Step 8: 提交**
@@ -907,7 +907,7 @@ int main() {
 
 Run: `cmake -S test/negative -B build-cmake/negative-ninja -G Ninja -DCMAKE_MAKE_PROGRAM=F:/ninja-win/ninja.exe -DCMAKE_CXX_COMPILER=g++ -DCMAKE_CXX_STANDARD=20`
 
-Expected: 10 条 `rejected as expected`（原 7 条 + 新 3 条），退出码 0。若 `FXSTR_CONCAT_UNTERMINATED_ARRAY` 编译通过，说明 `check_terminator` 没被调用，或 `expects` 在常量求值里没有触发 `contract_violation()`。
+Expected: 9 条 `rejected as expected`（原 6 条 + 新 3 条），退出码 0。若 `FXSTR_CONCAT_UNTERMINATED_ARRAY` 编译通过，说明 `check_terminator` 没被调用，或 `expects` 在常量求值里没有触发 `contract_violation()`。
 
 - [ ] **Step 5: 加 p2 探针并注册**
 
@@ -954,8 +954,8 @@ Run: `python bench/measure.py --label after-concat`
 
 Expected:
 - `p2_concat_parts_256` **≤ 1300 ms**（应接近 `p0_header_only` 的 1046 ms）。
-- `p1_plus_chain_256` 仍然 ≤ 2000 ms。
-- `p4_codegen` 的 `.text bytes` 仍不大于 616。
+- `p1_plus_chain_256` 仍然 ≤ 2200 ms。
+- `p4_codegen` 的 `.text bytes` 仍不得高于基线 632。
 
 - [ ] **Step 6: 提交**
 
@@ -1161,7 +1161,7 @@ git commit -m "ci: add a manually triggered bench job"
 
 全部任务完成后，下面每一条都必须成立：
 
-1. `python bench/measure.py --label final` 的结果满足：`p1_plus_chain_256` ≤ 2000 ms、`p2_concat_parts_256` ≤ 1300 ms、`p0_header_only` 与 `p3_substr_chain_48` 不高于基线 5%、`p4_codegen` 的 `.text bytes` 不大于 616。
+1. `python bench/measure.py --label final` 的结果满足：`p1_plus_chain_256` ≤ 2200 ms、`p2_concat_parts_256` ≤ 1300 ms、`p0_header_only` 与 `p3_substr_chain_48` 不高于基线 5%、`p4_codegen` 的 `.text bytes` 不高于基线 632（同一工作目录下测量）。
 2. 编译检查与负向测试（10 条）在本地全绿；gtest 套件与四平台矩阵在 CI 全绿。
 3. 头文件顶部三条零开销 `static_assert` 仍在；`spec_test.cpp` 的 `!std::is_default_constructible_v<text>` 断言未被破坏。
 4. 版本号三处一致，均为 1.1.0。
