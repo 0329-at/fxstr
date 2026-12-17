@@ -315,7 +315,7 @@ git commit -m "docs: reset the Chinese README to a skeleton for the rewrite"
 
 必须包含（每条一两句，不要展开成教程）：
 
-- C++20 的 `NTTP` 要求 `structural type`：`const char*` 不行（字面量地址由实现决定，跨编译单元可能不一致）；`std::array<char, N>` 每个长度一个类型，还要自己处理结尾的 `'\0'` 与比较；`std::string_view` 要等 C++26 的 P3861R1，且等价性按指针而非内容。
+- C++20 的 `NTTP` 要求 `structural type`：`const char*` 不行（标准直接禁止指向字符串字面量的指针作 NTTP；字面量地址由实现决定、跨编译单元可能不一致是次要因素）；`std::array<char, N>` 每个长度一个类型，还要自己处理结尾的 `'\0'` 与比较；`std::string_view` 要等 C++26 的 P3861R1，且等价性按指针而非内容。
 - 为什么不做成 view：16 字节比小字符串本身还大；拼接与子串的结果有悬垂风险；`NTTP` 等价性会按地址比较。
 - 结论一句：长度进类型、内容按值比较、可当模板参数的字符串。
 
@@ -326,8 +326,8 @@ git commit -m "docs: reset the Chinese README to a skeleton for the rewrite"
 - 安装六种方式（保留 `build-cmake/readme-old.md` 里的命令与代码块，注释中文化）：复制头文件、xmake、CMake FetchContent、已安装包（`find_package`）、vcpkg `overlay port`、pkg-config。
 - FetchContent 示例照旧钉 `GIT_TAG v1.0.1`，并在其后加一行说明：`concat` 需要 1.1.0，标签发布前请用 `GIT_TAG main` 或本地路径。
 - 第一个例子：编译期校验 IPv4（代码块逐字保留）。
-- 一句话说明长度推导（`fxstr::fixed_string s = "abc";`，依赖 `alias template` 的类模板实参推导，即 P1814R0）与编译器下限表（GCC 13.1 / Clang 19.1 / MSVC 19.27（VS 2019 16.7）/ Apple Clang 17.0（Xcode 16.3））。
-- `std::format` 可选（标准库提供 `<format>` 时启用）与 MSVC 19.27 逐字符形式无法推导长度这两条，一句话带过，细节留给「常见坑」。
+- 一句话说明长度推导（`fxstr::fixed_string s = "abc";`，依赖 `alias template`（别名模板）的 CTAD（类模板实参推导，P1814R0））与编译器下限表（GCC 13.1 / Clang 19.1 / MSVC 19.27（VS 2019 16.7）/ Apple Clang 17.0（Xcode 16.3））。
+- `std::format` 可选（标准库提供 `<format>` 时启用）与 MSVC 19.27（及目前所有已发布版本）逐字符形式无法推导长度这两条，一句话带过，细节留给「常见坑」。
 
 - [ ] **Step 4: 校验**
 
@@ -453,7 +453,7 @@ git commit -m "docs: write the scenario and design sections in Chinese"
 六条，每条一句话加一行示例或说明：
 
 1. `consteval` 调用要求实参是常量表达式：用字面量构造运行期对象没问题，但用**运行期对象**拼字面量或比字面量会编译失败——改用 `view()` 比较，或先有 `constexpr` 常量再拷贝。
-2. MSVC 19.27 逐字符形式（`fixed_string{'a', 'b'}`）无法推导长度，只能显式给出；GCC 与 Clang 两种写法都能推导。
+2. MSVC 19.27 及目前所有已发布版本的逐字符形式（`fixed_string{'a', 'b'}`）都无法推导长度，只能显式给出；GCC 与 Clang 两种写法都能推导。
 3. 不同长度是不同类型——转换用 `substr<Pos, Count>()` 或迭代器对构造。
 4. `FXSTR_NO_CHECKS` 下违反前置条件是未定义行为。
 5. `concat` 要求所有参数同一字符类型，且拒绝非字符类型（标量、指针、非字符数组或 `fixed_string`）。
