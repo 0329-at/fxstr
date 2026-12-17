@@ -1,4 +1,4 @@
--- fxstr: a single-header, standard-library-only fixed-capacity string for C++20.
+-- fxstr: a zero-dependency, header-only fixed-capacity string for C++20.
 set_project("fxstr")
 set_version("1.1.0")
 
@@ -9,8 +9,8 @@ add_rules("plugin.compile_commands.autoupdate")
 
 set_warnings("all", "everything")
 
--- The library targets C++20; the option lets CI build the tests and examples with a
--- newer standard so that the guarded C++23 features (from_range, formatter) are
+-- The library targets C++20 by default; the option lets CI build the tests and the
+-- examples with a newer standard so that the C++23 feature (std::from_range) is
 -- exercised by a real compiler instead of only being compiled out.
 option("cxxstd")
     set_default("c++20")
@@ -21,11 +21,13 @@ option_end()
 
 set_languages(get_config("cxxstd"))
 
--- GoogleTest for the test suite. The package itself comes from xmake-repo (or from a
--- local xrepo install directory such as F:\xrepo_install listed in pkg_searchdirs), so
--- no download configuration is needed here.
+-- Development dependencies of the opt-in test and example targets: GoogleTest for the
+-- suite and fmt for the examples' output (so they build without <format>). Both come from
+-- xmake-repo (or from a local xrepo install directory such as F:\xrepo_install listed in
+-- pkg_searchdirs), so no download configuration is needed. They are optional because the
+-- header-only library itself is zero-dependency and configures without them.
 add_requires("gtest 1.17.0", {optional = true})
-add_requires("fmt 12.2.1")
+add_requires("fmt 12.2.1", {optional = true})
 
 -- The library requires C++20 plus alias-template CTAD (P1814R0), which is what lets
 -- `fxstr::fixed_string name = "abc";` deduce the length. The probe below fails the
@@ -96,5 +98,6 @@ for _, name in ipairs({ "01_unit_symbols", "02_http_request", "03_runtime_dispat
         set_kind("binary")
         set_default(false)
         add_deps("fxstr")
+        add_packages("fmt")
         add_files("examples/" .. name .. ".cpp")
 end

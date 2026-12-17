@@ -8,7 +8,7 @@
 #include <fixed_string.hpp>
 
 #include <cstddef>
-#include <format>
+#include <fmt/format.h>
 #include <iostream>
 
 namespace http {
@@ -54,9 +54,9 @@ static_assert(!request_line<"POST /orders HTTP/1.0">::valid);  // unsupported ve
 }  // namespace http
 
 int main() {
-    std::cout << std::format("{:<8}{:<14}{}\n", "VERB", "PATH", "VERSION");
-    std::cout << std::format("{:<8}{:<14}{}\n", http::get_user::verb.view(),
+    std::cout << fmt::format("{:<8}{:<14}{}\n", "VERB", "PATH", "VERSION");
+    std::cout << fmt::format("{:<8}{:<14}{}\n", http::get_user::verb.view(),
                              http::get_user::path.view(), http::get_user::version.view());
-    std::cout << std::format("{:<8}{:<14}{}\n", http::create_order::verb.view(),
+    std::cout << fmt::format("{:<8}{:<14}{}\n", http::create_order::verb.view(),
                              http::create_order::path.view(), http::create_order::version.view());
 }

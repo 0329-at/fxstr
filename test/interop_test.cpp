@@ -8,6 +8,8 @@
 
 #include <gtest/gtest.h>
 
+#include <fmt/format.h>
+
 #include <functional>
 #include <sstream>
 #include <string_view>
@@ -99,6 +101,16 @@ TEST(Interop, Formatting) {
     EXPECT_EQ(std::format("{:*^7}", word), "**fmt**");
 }
 #endif
+
+// fmt is the formatting library the examples use, so it must work with the implicit
+// conversion to std::string_view even when the standard library has no <format>.
+TEST(Interop, FmtFormatting) {
+    constexpr fixed_string word = "fmt";
+
+    EXPECT_EQ(fmt::format("{}", word.view()), "fmt");
+    EXPECT_EQ(fmt::format("{:>6}", word.view()), "   fmt");
+    EXPECT_EQ(fmt::format("{:*^7}", word.view()), "**fmt**");
+}
 
 // ---------- Structural type ----------
 template <fixed_string Name, int Id>

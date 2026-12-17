@@ -139,7 +139,7 @@ jobs:
       - name: Configure (every snippet must be rejected)
         run: cmake -S test/negative -B negative -DCMAKE_CXX_STANDARD=${{ matrix.standard }}
 
-  # C++23 unlocks the std::from_range constructor and the real <format> formatter.
+  # C++23 unlocks the std::from_range constructor and builds against a newer standard library.
   cxx23:
     name: C++23
     runs-on: ubuntu-latest
@@ -220,6 +220,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      # The examples format their output with fmt instead of <format>.
+      - name: Install fmt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfmt-dev
 
       - name: Configure
         run: cmake -S . -B build -DFXSTR_BUILD_EXAMPLES=ON -DCMAKE_INSTALL_PREFIX="$PWD/install"

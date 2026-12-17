@@ -138,7 +138,7 @@ static_assert(!is_valid_ipv4<"192.168.01.1">());
 | MSVC | 19.27（VS 2019 16.7） |
 | Apple Clang | 17.0（Xcode 16.3） |
 
-`std::format` 支持是可选的，`hosted`（宿主环境）构建且标准库提供 `<format>` 时启用，否则不声明 `std::formatter`（格式化器）特化；MSVC 19.27（及目前所有已发布版本）的逐字符形式无法推导长度。细节见「常见坑」。
+`std::format` 支持是可选的，`hosted`（宿主环境）构建且标准库提供 `<format>` 时启用，否则不声明 `std::formatter`（格式化器）特化；示例的输出用 fmt 格式化，不要求标准库提供 `<format>`。MSVC 19.27（及目前所有已发布版本）的逐字符形式无法推导长度。细节见「常见坑」。
 
 ## 典型场景
 
@@ -561,7 +561,7 @@ left.swap(right);   // left == "xyz"
 
 ## 构建与测试
 
-测试使用 GoogleTest：
+测试使用 GoogleTest，示例用 fmt 输出；两者都由 xmake 通过 `add_requires` 自动安装：
 
 ```bash
 xmake f -y                        # Windows 上没有 MSVC 时改用 xmake f -p mingw -y
@@ -582,7 +582,7 @@ xmake f -y --cxxstd=c++23
 xmake run fxstr_test --gtest_filter='Search.*'
 ```
 
-示例也可以用 CMake 构建：
+示例也可以用 CMake 构建（需要本机有 fmt 的 CMake 包）：
 
 ```bash
 cmake -S . -B build -DFXSTR_BUILD_EXAMPLES=ON
@@ -612,7 +612,6 @@ bench/                     编译期开销基准：probe（探针）、measure.p
 ci/                        编译检查与 CMake 消费者
 cmake/                     包配置与 pkg-config 模板
 ports/fxstr/               vcpkg overlay port
-docs/                      设计文档与实施计划
 ```
 
 ## 许可证

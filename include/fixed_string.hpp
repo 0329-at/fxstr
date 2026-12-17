@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 0329-at
 //
-// fixed_string.hpp -- a standard-library-only, single-header fixed-capacity string for C++20.
+// fixed_string.hpp -- a zero-dependency, header-only fixed-capacity string for C++20.
 //
-// The interface follows the P3094R6 proposal. The only extensions are substr<Pos, Count>()
-// and the searching helpers (starts_with, ends_with, contains, find, rfind, compare).
+// The interface follows the P3094R6 proposal. The extensions are substr<Pos, Count>(),
+// fxstr::concat() and the searching helpers (starts_with, ends_with, contains, find, rfind,
+// compare).
 // from_range construction and the std::formatter specialization are guarded by feature-test
 // macros, so the header also builds with C++20 standard libraries that ship less than C++23.
 // Stream output and the std::out_of_range path of at() are hosted-only: a freestanding build
@@ -154,12 +155,11 @@ concept concat_part_like = requires { typename concat_part<T>::char_type; };
 // The character types fxstr supports: char, wchar_t, char8_t (when the compiler provides
 // it), char16_t and char32_t. Listed once so every constraint agrees on the set.
 template <typename CharT>
-concept supported_char =
-    std::same_as<CharT, char> || std::same_as<CharT, wchar_t>
+concept supported_char = std::same_as<CharT, char> || std::same_as<CharT, wchar_t>
 #if defined(__cpp_char8_t)
-    || std::same_as<CharT, char8_t>
+                      || std::same_as<CharT, char8_t>
 #endif
-    || std::same_as<CharT, char16_t> || std::same_as<CharT, char32_t>;
+                      || std::same_as<CharT, char16_t> || std::same_as<CharT, char32_t>;
 
 }  // namespace detail
 
@@ -554,11 +554,11 @@ struct first_part_char<First, Rest...> {
 // share that one character type. Only fxstr::concat uses this concept; operator+ and
 // substr() keep their own signatures, so existing non-character instantiations still build.
 template <typename... Parts>
-concept concat_parts_ok =
-    (sizeof...(Parts) > 0) && (concat_part_like<Parts> && ...) &&
-    (supported_char<typename concat_part<Parts>::char_type> && ...) &&
-    (std::same_as<typename concat_part<Parts>::char_type,
-                  typename first_part_char<Parts...>::type> && ...);
+concept concat_parts_ok = (sizeof...(Parts) > 0) && (concat_part_like<Parts> && ...) &&
+                          (supported_char<typename concat_part<Parts>::char_type> && ...) &&
+                          (std::same_as<typename concat_part<Parts>::char_type,
+                                        typename first_part_char<Parts...>::type> &&
+                           ...);
 
 template <typename... Parts>
 inline constexpr bool concat_has_literal = (std::is_array_v<Parts> || ...);
@@ -579,7 +579,7 @@ constexpr basic_fixed_string<CharT, N> fixed_string_access::make(const Parts&...
 
 template <typename CharT, std::size_t N>
 constexpr basic_fixed_string<CharT, N> fixed_string_access::make_from(const CharT* first,
-                                                                     std::size_t count) noexcept {
+                                                                      std::size_t count) noexcept {
     return basic_fixed_string<CharT, N>(concat_tag{}, first, count);
 }
 

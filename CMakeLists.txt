@@ -11,12 +11,14 @@ target_include_directories(fxstr INTERFACE
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_compile_features(fxstr INTERFACE cxx_std_20)
 
-# Opt-in examples, mirroring the xmake targets.
-option(FXSTR_BUILD_EXAMPLES "Build the fxstr examples" OFF)
+# Opt-in examples, mirroring the xmake targets. They format their output with fmt, so they
+# do not depend on the standard library shipping <format>.
+option(FXSTR_BUILD_EXAMPLES "Build the fxstr examples (requires fmt)" OFF)
 if(FXSTR_BUILD_EXAMPLES)
+    find_package(fmt CONFIG REQUIRED)
     foreach(name 01_unit_symbols 02_http_request 03_runtime_dispatch)
         add_executable(example_${name} examples/${name}.cpp)
-        target_link_libraries(example_${name} PRIVATE fxstr::fxstr)
+        target_link_libraries(example_${name} PRIVATE fxstr::fxstr fmt::fmt)
     endforeach()
 endif()
 

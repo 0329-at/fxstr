@@ -19,6 +19,11 @@ All notable changes to fxstr are documented here. The format follows
 - `operator+` and `substr()` now build their result in place, in one pass, instead of
   copying through a temporary array and the iterator-pair constructor. Signatures,
   `consteval` and `noexcept` are unchanged.
+- The examples print through `fmt` instead of `std::format` (the test suite links `fmt`
+  too), so a C++20 toolchain without `<format>` can build them. `fmt` and GoogleTest are
+  optional development dependencies fetched by xmake; the header-only library itself
+  stays zero-dependency. Building the examples with CMake now needs `fmt`
+  (`find_package(fmt CONFIG REQUIRED)`).
 
 ## [1.0.1] - 2026-12-06
 

@@ -7,7 +7,7 @@
 
 #include <fixed_string.hpp>
 
-#include <format>
+#include <fmt/format.h>
 #include <iostream>
 #include <iterator>
 #include <sstream>
@@ -54,17 +54,17 @@ int main(int argc, char** argv) {
                             std::istreambuf_iterator<char>()};
 
     if (line.size() > 4 && line[4] != ' ') {
-        std::cout << std::format("malformed line: expected a space after the command\n");
+        std::cout << fmt::format("malformed line: expected a space after the command\n");
         return 1;
     }
     const std::string_view argument = line.size() > 5 ? line.substr(5) : std::string_view{};
 
     const auto& table = app::routes();
     if (const auto it = table.find(verb); it == table.end()) {
-        std::cout << std::format("unknown command: {}\n", verb.view());
+        std::cout << fmt::format("unknown command: {}\n", verb.view());
         return 1;
     } else {
-        std::cout << std::format("{:<6} -> {:<28} status {} argument \"{}\"\n", verb.view(),
+        std::cout << fmt::format("{:<6} -> {:<28} status {} argument \"{}\"\n", verb.view(),
                                  it->second.action, it->second.status, argument);
     }
 }

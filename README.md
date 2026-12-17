@@ -79,7 +79,8 @@ releases that implement it are the minimum:
 
 `std::format` support is optional. It is used when the standard library provides
 `<format>` (GCC 13, libc++ 17, MSVC 19.30); without it, the formatting specialization is
-simply not declared.
+simply not declared. The examples print through `fmt` instead, so they build with a C++20
+toolchain whose standard library has no `<format>` yet.
 
 MSVC 19.27 deduces the length from a string literal, but not when the characters are
 passed one by one (`fixed_string{'a', 'b'}`). This is a gap in MSVC's P1814R0
@@ -548,7 +549,8 @@ xmake test
 xmake f -y --cxxstd=c++23
 ```
 
-The examples are also buildable with CMake:
+The examples are also buildable with CMake (they need a fmt package, found with
+`find_package(fmt CONFIG REQUIRED)`):
 
 ```bash
 cmake -S . -B build -DFXSTR_BUILD_EXAMPLES=ON
@@ -558,7 +560,7 @@ cmake --build build
 
 ## Tests
 
-The test suite uses GoogleTest, which xmake installs automatically:
+The test suite uses GoogleTest and fmt, which xmake installs automatically:
 
 ```bash
 xmake test
@@ -573,6 +575,7 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | `test/search_differential_test.cpp` | the search helpers checked against `std::string_view` on random input |
 | `test/interop_test.cpp` | concatenation, comparison, swap, hashing, formatting |
 | `test/spec_test.cpp` | the member types, capacity members and signatures required by P3094R6 |
+| `test/concat_test.cpp` | `concat` agrees with the `operator+` chain |
 
 `test/negative/` is a small CMake project whose snippets are all misuses that must fail to
 compile; the configure step fails if one of them is accepted. `ci/freestanding-check.cpp`
@@ -600,6 +603,7 @@ require alias-template CTAD.
 include/fixed_string.hpp   the library
 test/                      GoogleTest suite and the negative compile tests
 examples/                  unit symbols, HTTP request line, runtime dispatch
+bench/                     compile-time benchmark: probes, measure.py and results
 ci/                        compile checks and the CMake consumer
 cmake/                     package configuration and pkg-config template
 ports/fxstr/               vcpkg overlay port
