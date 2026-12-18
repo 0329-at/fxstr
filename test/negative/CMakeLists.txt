@@ -48,6 +48,27 @@ int main() {
 }
 ]=])
 
+# A Count that reaches past the end of the string is rejected.
+fxstr_expect_failure(FXSTR_SUBSTR_RANGE_PAST_END SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr fxstr::fixed_string<5> text = "hello";
+    constexpr auto part = text.substr<2, 4>();
+    (void)part;
+}
+]=])
+
+# A Count large enough to wrap Pos + Count is rejected too; the check must not overflow.
+fxstr_expect_failure(FXSTR_SUBSTR_COUNT_OVERFLOW SOURCES [=[
+#include <fixed_string.hpp>
+#include <cstddef>
+int main() {
+    constexpr fxstr::fixed_string<5> text = "hello";
+    constexpr auto part = text.substr<1, static_cast<std::size_t>(-1)>();
+    (void)part;
+}
+]=])
+
 # Different character types do not compare or concatenate.
 fxstr_expect_failure(FXSTR_MIXED_CHARACTER_TYPES SOURCES [=[
 #include <fixed_string.hpp>

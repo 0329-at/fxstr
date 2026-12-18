@@ -252,7 +252,7 @@ public:
     [[nodiscard]]
     constexpr basic_fixed_string<CharT, Count> substr() const noexcept {
         static_assert(Pos <= N, "substr offset is past the end of the string");
-        static_assert(Pos + Count <= N, "substr range extends past the end of the string");
+        static_assert(Count <= N - Pos, "substr range extends past the end of the string");
         return detail::fixed_string_access::make_from<CharT, Count>(data_ + Pos, Count);
     }
 
@@ -371,7 +371,7 @@ public:
         static_assert(std::same_as<CharT, char> || std::same_as<CharT, wchar_t>,
                       "fxstr: no standard character stream exists for this character type; "
                       "convert the string to std::string or std::wstring first");
-        return os << str.c_str();
+        return os << str.view();
     }
 
 #if defined(__cpp_char8_t)

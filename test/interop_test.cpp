@@ -12,6 +12,7 @@
 
 #include <functional>
 #include <sstream>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <version>
@@ -90,6 +91,34 @@ TEST(Interop, StreamOutput) {
     std::ostringstream out;
     out << word;
     EXPECT_EQ(out.str(), "stream");
+}
+
+// An embedded '\0' is an ordinary character: the length, not the first terminator, ends the
+// string. Output through operator<< must print every character, as the proposal requires.
+TEST(Interop, EmbeddedNullCharacters) {
+    constexpr fixed_string<3> with_nul = "a\0b";
+    static_assert(with_nul.size == 3);
+    static_assert(with_nul.find('\0') == 1);
+    static_assert(with_nul.starts_with('a'));
+    static_assert(with_nul.ends_with('b'));
+    static_assert(with_nul == "a\0b");
+    static_assert((with_nul + "c").view() == std::string_view("a\0bc", 4));
+    static_assert(fxstr::concat(with_nul, "c").view() == std::string_view("a\0bc", 4));
+
+    const std::string expected("a\0b", 3);
+    EXPECT_EQ(with_nul.view(), std::string_view(expected));
+    EXPECT_EQ(std::hash<fixed_string<3>>{}(with_nul),
+              std::hash<std::string_view>{}(std::string_view(expected)));
+
+    std::ostringstream out;
+    out << with_nul;
+    EXPECT_EQ(out.str(), expected);
+
+#if defined(__cpp_lib_format)
+    EXPECT_EQ(std::format("{}", with_nul), expected);
+    EXPECT_EQ(std::format("{:>5}", with_nul), "  " + expected);
+#endif
+    EXPECT_EQ(fmt::format("{}", with_nul.view()), expected);
 }
 
 #if defined(__cpp_lib_format)
