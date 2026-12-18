@@ -55,6 +55,20 @@ C++20 的 `NTTP` 要求参数是 `structural type`（结构化类型），而现
 add_includedirs("path/to/fxstr/include", { public = true })
 ```
 
+#### CMake
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(fxstr
+    GIT_REPOSITORY https://github.com/0329-at/fxstr.git
+    GIT_TAG v1.0.1)
+FetchContent_MakeAvailable(fxstr)
+
+target_link_libraries(app PRIVATE fxstr::fxstr)
+```
+
+`add_subdirectory(path/to/fxstr)` 的用法相同。`cmake --install` 之后，用 `find_package(fxstr 1.0 CONFIG REQUIRED)` 引入同一个 `fxstr::fxstr` 目标；安装同时提供 `fxstr.pc`，供 pkg-config 使用。
+
 ### 第一个例子
 
 用 `consteval`（立即函数）在编译期校验 IPv4：
@@ -533,6 +547,17 @@ xmake test
 
 测试与示例目标是 opt-in 的，直接运行 `xmake` 只构建库本身。
 
+CMake 构建的是同一套测试与示例。GoogleTest 1.17.0 与 fmt 12.2.1 优先用 `find_package` 找到的系统包，找不到时由 `FetchContent` 拉取固定版本：
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/example_02_http_request
+```
+
+`-DFXSTR_BUILD_TESTS=OFF` 或 `-DFXSTR_BUILD_EXAMPLES=OFF` 可以跳过对应部分；两者在顶层构建中默认开启，作为子目录引入时默认关闭。CTest 会运行 GoogleTest 测试二进制和 `test/negative/`。`cmake --install build` 安装头文件、CMake 包配置与 `fxstr.pc`。
+
 运行单个测试套件：
 
 ```bash
@@ -555,8 +580,11 @@ xmake run fxstr_test --gtest_filter='Search.*'
 
 ```text
 include/fixed_string.hpp   库本身
+CMakeLists.txt             CMake 构建、测试、安装与包配置
+cmake/                     CMake 包配置与 pkg-config 模板
 test/                      GoogleTest 测试套件与负例编译测试
 examples/                  单位符号、HTTP 请求行、运行期分发
+ci/cmake-consumer/         CI 中验证已安装包的使用方工程
 ```
 
 ## 许可证

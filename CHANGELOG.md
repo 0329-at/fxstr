@@ -13,6 +13,13 @@ All notable changes to fxstr are documented here. The format follows
   and single characters; when any argument is a character array the call is `consteval`,
   like the literal overloads of `operator+`. Chaining `operator+` copies the whole prefix at
   every step, so `concat(a, b, c)` is the linear alternative.
+- A CMake build alongside xmake: `CMakeLists.txt` builds the library, the GoogleTest suite
+  and the examples and registers them with CTest. GoogleTest 1.17.0 and fmt 12.2.1 are used
+  from the system when `find_package` finds them and fetched with `FetchContent` otherwise.
+  Tests and examples are on by default only when fxstr is the top-level project. The
+  install step writes the header, the `fxstr::fxstr` package config, its version file and a
+  relocatable `fxstr.pc`. A `cmake` CI job builds, tests, installs and consumes the package
+  through `find_package(fxstr CONFIG)` and pkg-config.
 
 ### Fixed
 
@@ -36,15 +43,14 @@ All notable changes to fxstr are documented here. The format follows
   stays zero-dependency.
 - The `cxxstd` option is gone: the library, tests and examples are built as C++20. The
   CI workflow keeps the four-platform build matrix, the no-exceptions pair, the negative
-  compile tests and the sanitizers.
+  compile tests and the sanitizers, and adds a CMake job.
 - Comments in the header, tests and examples were trimmed and corrected, and the three
   test files that lacked the SPDX header now carry it like the rest.
 
 ### Removed
 
-- The CMake build and packaging files (`CMakeLists.txt`, `cmake/`), the vcpkg overlay
-  port (`ports/fxstr/`) and the CMake consumer under `ci/`. xmake is the single build
-  entry point; `xmake install` still installs the header and the licence files.
+- The vcpkg overlay port (`ports/fxstr/`). The library is consumed through xmake, CMake
+  (`add_subdirectory`, `FetchContent` or `find_package`) or as a single header.
 - C++23 support: `std::from_range` construction and its deduction guide, the C++23 CI
   job, and the `__cplusplus > 202302L` branches (`[[nodiscard("reason")]]`, deleted
   allocation with a message). C++20 is the baseline.

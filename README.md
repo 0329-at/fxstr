@@ -55,6 +55,20 @@ The conclusion: `fixed_string` is a string whose length lives in the type, whose
 add_includedirs("path/to/fxstr/include", { public = true })
 ```
 
+#### CMake
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(fxstr
+    GIT_REPOSITORY https://github.com/0329-at/fxstr.git
+    GIT_TAG v1.0.1)
+FetchContent_MakeAvailable(fxstr)
+
+target_link_libraries(app PRIVATE fxstr::fxstr)
+```
+
+`add_subdirectory(path/to/fxstr)` works the same way. After `cmake --install`, the package is found with `find_package(fxstr 1.0 CONFIG REQUIRED)` and the same `fxstr::fxstr` target; the install also provides `fxstr.pc` for pkg-config.
+
 ### First example
 
 Validate IPv4 at compile time with `consteval`:
@@ -534,6 +548,17 @@ xmake test
 
 The test and example targets are opt-in, so a bare `xmake` builds only the library itself.
 
+CMake builds the same tests and examples. GoogleTest 1.17.0 and fmt 12.2.1 are taken from the system when `find_package` finds them and fetched with `FetchContent` otherwise:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/example_02_http_request
+```
+
+`-DFXSTR_BUILD_TESTS=OFF` or `-DFXSTR_BUILD_EXAMPLES=OFF` skips either half; both are on by default in a standalone build and off when fxstr is added as a subdirectory. CTest runs the GoogleTest binary and `test/negative/`. `cmake --install build` installs the header, the CMake package and `fxstr.pc`.
+
 Run a single test suite:
 
 ```bash
@@ -556,8 +581,11 @@ xmake run fxstr_test --gtest_filter='Search.*'
 
 ```text
 include/fixed_string.hpp   the library
+CMakeLists.txt             CMake build, tests, install and package config
+cmake/                     CMake package config and pkg-config templates
 test/                      GoogleTest suite and negative compile tests
 examples/                  unit symbols, HTTP request line, runtime dispatch
+ci/cmake-consumer/         installed-package consumer built by CI
 ```
 
 ## License
