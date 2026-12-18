@@ -6,7 +6,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A zero-dependency, header-only C++20 library providing the P3094R6 `fixed_string` interface. The length is part of the type, so a string can be passed as a non-type template parameter (NTTP) and checked at compile time.
+A zero-dependency, header-only C++20 library providing the P3094R6 `fixed_string` interface. The length is part of the type; a string can be passed as a non-type template parameter (NTTP) and checked at compile time.
 
 This guide is organized around getting started and understanding the design; the [API quick reference](#api-quick-reference) below lists the key signatures of every member.
 
@@ -96,7 +96,7 @@ static_assert(!is_valid_ipv4<"192.168.01.1">());
 
 ### Requirements
 
-The length is deduced from the initializer (`fxstr::fixed_string s = "abc";`), which relies on class template argument deduction (CTAD) for alias templates (P1814R0). The first releases that implement it are the minimum:
+The length is deduced from the initializer (`fxstr::fixed_string s = "abc";`), which relies on class template argument deduction (CTAD) for alias templates (P1814R0). A compiler version that implements this feature is the minimum requirement:
 
 | Compiler | Minimum version |
 | -------- | --------------- |
@@ -163,7 +163,7 @@ static_assert(!request_line<"POST /orders HTTP/1.0">::valid);  // unsupported ve
 
 ### Runtime command dispatch
 
-Commands known only at runtime use `fixed_string<4>` as the key: `std::hash` shares its implementation with `std::string_view`, so strings with equal contents hash the same and can go straight into `std::unordered_map`. A string read from a stream at runtime is built from stream iterators; the constructor accepts single-pass input iterators and a sentinel, and checks the length as it copies.
+Commands known only at runtime use `fixed_string<4>` as the key: `std::hash` shares its implementation with `std::string_view`, so strings with equal contents hash the same and can go straight into `std::unordered_map`. At runtime it is constructed from iterators: the constructor accepts a `single-pass input iterator` and a `sentinel`, and checks the length as it copies.
 
 ```cpp
 using command = fxstr::fixed_string<4>;
@@ -185,7 +185,6 @@ const std::unordered_map<command, route> routes{
 
 void dispatch(std::istream& input)
 {
-    // Constructed at runtime from stream iterators; the length is checked while copying
     const command verb{std::istreambuf_iterator<char>(input),
                        std::istreambuf_iterator<char>()};
     if (const auto it = routes.find(verb); it != routes.end()) {
@@ -196,7 +195,7 @@ void dispatch(std::istream& input)
 
 ## Design notes
 
-### Type model and hard constraints
+### Types and constraints
 
 `basic_fixed_string<CharT, N>` stores `N` characters and a trailing `'\0'` directly in the object:
 
@@ -207,9 +206,11 @@ void dispatch(std::istream& input)
 | Copy | trivially copyable: a copy is a byte copy |
 | Layout | standard layout |
 | Default construction | none except for `fixed_string<0>` (the empty argument call for `fixed_string<0>` lands on the per-character constructor) |
-| Mutability | immutable: no member modifies a single character, and `iterator` and `const_iterator` are the same type |
+| Mutability | read-only: no member modifies a character, and iterators only read (`iterator` is just `const CharT*`) |
 | Value semantics | every copy is independent |
-| Allocation | `operator new` and `operator new[]` are deleted; placement new through `::new` is kept (the class-scope deleted declarations shadow the unqualified form), so standard containers and `std::construct_at` can store it, but it cannot be heap-allocated |
+| Allocation | No direct `new`: `operator new` and `operator new[]` are deleted at class scope. The object can still be stored in standard containers, or constructed on existing storage with `std::construct_at` or placement new |
+
+"No direct `new`" rules out `new fxstr::fixed_string<N>`. Standard containers allocate storage themselves and construct the element in place with `::new (address) object(...)`; `std::construct_at` does the same. When writing placement new yourself, write `::new`: the deleted class-scope `operator new` hides the unqualified form.
 
 ### Compile-time semantics and the `consteval` boundary
 
@@ -340,7 +341,7 @@ static_assert(tag.back() == 't');
 
 ### Iterators
 
-Contiguous and immutable; `iterator` and `const_iterator` are the same type: `&*begin() == data()` and `end() - begin() == N`.
+`iterator` and `const_iterator` are the same type, `const CharT*`: they only read, and characters cannot be modified through an iterator. Characters are stored contiguously, `begin()` points at `data()` and `end()` points at `data() + N`, so random access, range-based `for` loops and standard algorithms all work.
 
 ```cpp
 constexpr const_iterator begin() const noexcept;            // also end / cbegin / cend
