@@ -8,7 +8,6 @@
 #include <fixed_string.hpp>
 
 #include <fmt/format.h>
-#include <iostream>
 #include <iterator>
 #include <sstream>
 #include <string>
@@ -43,7 +42,7 @@ int main(int argc, char** argv) {
     const std::string_view line = argc > 1 ? argv[1] : "SIZE 4096";
 
     if (line.size() < 4) {
-        std::cout << "malformed line: the command is four bytes\n";
+        fmt::println("malformed line: the command is four bytes");
         return 1;
     }
 
@@ -54,17 +53,17 @@ int main(int argc, char** argv) {
                             std::istreambuf_iterator<char>()};
 
     if (line.size() > 4 && line[4] != ' ') {
-        std::cout << fmt::format("malformed line: expected a space after the command\n");
+        fmt::println("malformed line: expected a space after the command");
         return 1;
     }
     const std::string_view argument = line.size() > 5 ? line.substr(5) : std::string_view{};
 
     const auto& table = app::routes();
     if (const auto it = table.find(verb); it == table.end()) {
-        std::cout << fmt::format("unknown command: {}\n", verb.view());
+        fmt::println("unknown command: {}", verb.view());
         return 1;
     } else {
-        std::cout << fmt::format("{:<6} -> {:<28} status {} argument \"{}\"\n", verb.view(),
-                                 it->second.action, it->second.status, argument);
+        fmt::println("{:<6} -> {:<28} status {} argument \"{}\"", verb.view(), it->second.action,
+                     it->second.status, argument);
     }
 }

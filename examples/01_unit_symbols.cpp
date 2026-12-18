@@ -8,7 +8,6 @@
 #include <fixed_string.hpp>
 
 #include <fmt/format.h>
-#include <iostream>
 
 namespace units {
 
@@ -41,9 +40,8 @@ static_assert(ratio<hour, second>::scale == 3'600);
 int main() {
     using speed = units::ratio<units::metre, units::second>;
 
-    std::cout << fmt::format("{:<14}{}\n", "base unit:   ", units::metre::symbol.view());
-    std::cout << fmt::format("{:<14}{} (x{})\n", "scaled unit: ", units::kilometre::symbol.view(),
-                             units::kilometre::scale);
-    std::cout << fmt::format("{:<14}{} (x{})\n", "derived unit:", speed::symbol.view(),
-                             speed::scale);
+    fmt::println("{:<14}{}", "base unit:   ", units::metre::symbol.view());
+    fmt::println("{:<14}{} (x{})", "scaled unit: ", units::kilometre::symbol.view(),
+                 units::kilometre::scale);
+    fmt::println("{:<14}{} (x{})", "derived unit:", speed::symbol.view(), speed::scale);
 }

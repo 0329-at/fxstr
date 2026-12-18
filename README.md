@@ -188,7 +188,7 @@ void dispatch(std::istream& input)
     const command verb{std::istreambuf_iterator<char>(input),
                        std::istreambuf_iterator<char>()};
     if (const auto it = routes.find(verb); it != routes.end()) {
-        std::cout << it->second.action << '\n';
+        fmt::println("{}", it->second.action);
     }
 }
 ```

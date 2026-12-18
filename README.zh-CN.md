@@ -188,7 +188,7 @@ void dispatch(std::istream& input)
     const command verb{std::istreambuf_iterator<char>(input),
                        std::istreambuf_iterator<char>()};
     if (const auto it = routes.find(verb); it != routes.end()) {
-        std::cout << it->second.action << '\n';
+        fmt::println("{}", it->second.action);
     }
 }
 ```
@@ -210,7 +210,6 @@ void dispatch(std::istream& input)
 | 值语义 | 每次拷贝互相独立 |
 | 分配 | 不能直接 `new`：类内删除了 `operator new` 与 `operator new[]`；对象仍可放进标准容器，也可用 `std::construct_at` 或 placement new 在已有存储上构造 |
 
-「不能直接 `new`」挡住的是 `new fxstr::fixed_string<N>` 这类写法。标准容器先分配存储，再用 `::new (地址) 对象(...)` 在存储上原地构造元素，`std::construct_at` 同理。自己写 placement new 时也要写 `::new`，因为类作用域里被删除的 `operator new` 会挡住不带 `::` 的写法。
 
 ### 编译期语义与 `consteval` 边界
 
@@ -341,7 +340,7 @@ static_assert(tag.back() == 't');
 
 ### 迭代器
 
-`iterator` 与 `const_iterator` 是同一个类型，都是 `const CharT*`：只能读，不能通过迭代器修改字符。字符连续存放，`begin()` 指向 `data()`，`end()` 指向 `data() + N`，所以支持随机访问，也能用于范围 `for` 和标准算法。
+`iterator` 与 `const_iterator` 是同一个类型，都是 `const CharT*`：只能读，不能通过迭代器修改字符。字符连续存放，`begin()` 指向 `data()`，`end()` 指向 `data() + N`，所以支持随机访问，也能用于 `ranges for` 和标准算法。
 
 ```cpp
 constexpr const_iterator begin() const noexcept;            // 另有 end / cbegin / cend

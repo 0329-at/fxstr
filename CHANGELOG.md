@@ -14,11 +14,22 @@ All notable changes to fxstr are documented here. The format follows
   like the literal overloads of `operator+`. Chaining `operator+` copies the whole prefix at
   every step, so `concat(a, b, c)` is the linear alternative.
 
+### Fixed
+
+- `operator<<` writes the string through `view()` instead of `c_str()`, so embedded `'\0'`
+  characters are printed like any other character, as P3094R6 requires. `std::format` and
+  `std::ostream` now agree on strings that contain a terminator in the middle.
+- `substr<Pos, Count>` checks `Count <= N - Pos` instead of `Pos + Count <= N`. The old
+  condition wrapped for a huge `Count` and let the rejection degrade into an instantiation
+  error; two negative compile tests cover the out-of-range and overflowing `Count` cases.
+
 ### Changed
 
 - `operator+` and `substr()` now build their result in place, in one pass, instead of
   copying through a temporary array and the iterator-pair constructor. Signatures,
   `consteval` and `noexcept` are unchanged.
+- The examples print with `fmt::println` directly instead of `std::cout << fmt::format(...)`
+  and no longer include `<iostream>`. The test suite covers strings with embedded `'\0'`.
 - The examples print through `fmt` instead of `std::format` (the test suite links `fmt`
   too), so a C++20 toolchain without `<format>` can build them. `fmt` and GoogleTest are
   optional development dependencies fetched by xmake; the header-only library itself
