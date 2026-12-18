@@ -6,7 +6,7 @@
 
 [English](README.md) | **简体中文**
 
-零依赖、`header-only`（仅头文件）的 C++20 库，提供 P3094R6 的 `fixed_string` 接口。容量是类型的一部分，因此字符串可以作为 `NTTP`（非类型模板参数）传入并在编译期校验。
+零依赖、`header-only`（仅头文件）的 C++20 库，提供 P3094R6 的 `fixed_string` 接口。长度是类型的一部分，字符串可以作为 `NTTP`（非类型模板参数）传入并在编译期校验。
 
 本文按上手与理解组织，逐成员 API 参考见 `README.md`。
 
@@ -96,7 +96,7 @@ static_assert(!is_valid_ipv4<"192.168.01.1">());
 
 ### 环境要求
 
-长度由初始化表达式推导（`fxstr::fixed_string s = "abc";`），依赖 `alias template`（别名模板）的 CTAD（类模板实参推导，P1814R0）。首个实现该特性的版本即最低要求：
+长度由初始化表达式推导（`fxstr::fixed_string s = "abc";`），依赖 `alias template`（别名模板）的 CTAD（类模板实参推导，P1814R0）。该特性的版本即最低要求：
 
 | 编译器 | 最低版本 |
 | ------ | -------- |
@@ -163,7 +163,7 @@ static_assert(!request_line<"POST /orders HTTP/1.0">::valid);  // 不支持的�
 
 ### 运行期命令分派
 
-运行期才确定的命令用 `fixed_string<4>` 做键：`std::hash` 与 `std::string_view` 共用实现，内容相同的字符串哈希值相同，因此可以直接放进 `std::unordered_map`。运行期从流里读到的字符串用流迭代器构造，构造函数接受 `single-pass input iterator`（单遍输入迭代器）与 `sentinel`（哨兵），边复制边检查长度。
+运行期才确定的命令用 `fixed_string<4>` 做键：`std::hash` 与 `std::string_view` 共用实现，内容相同的字符串哈希值相同，因此可以直接放进 `std::unordered_map`。运行期用迭代器构造，构造函数接受 `single-pass input iterator` 与 `sentinel`，边复制边检查长度。
 
 ```cpp
 using command = fxstr::fixed_string<4>;
@@ -185,7 +185,6 @@ const std::unordered_map<command, route> routes{
 
 void dispatch(std::istream& input)
 {
-    // 运行期用流迭代器构造，长度在复制时检查
     const command verb{std::istreambuf_iterator<char>(input),
                        std::istreambuf_iterator<char>()};
     if (const auto it = routes.find(verb); it != routes.end()) {
@@ -196,7 +195,7 @@ void dispatch(std::istream& input)
 
 ## 设计要点
 
-### 类型模型与硬约束
+### 类型与约束
 
 `basic_fixed_string<CharT, N>` 把 `N` 个字符和一个结尾的 `'\0'` 直接存在对象里：
 
@@ -207,9 +206,11 @@ void dispatch(std::istream& input)
 | 拷贝 | `trivially copyable`（可平凡复制），拷贝就是字节复制 |
 | 布局 | `standard layout`（标准布局） |
 | 默认构造 | 除 `fixed_string<0>` 外没有默认构造函数（`fixed_string<0>` 的空参数包调用落到逐字符构造函数） |
-| 可变性 | 不可变：没有修改单个字符的成员函数，`iterator` 与 `const_iterator` 是同一类型 |
+| 可变性 | 只读：没有修改字符的成员函数，迭代器只能读（`iterator` 就是 `const CharT*`） |
 | 值语义 | 每次拷贝互相独立 |
-| 分配 | 删除 `operator new` 与 `operator new[]`；保留 `::new` 定位构造（placement new，类作用域的删除声明会遮蔽未加 `::` 的写法），标准容器与 `std::construct_at` 可正常存储，不能堆分配 |
+| 分配 | 不能直接 `new`：类内删除了 `operator new` 与 `operator new[]`；对象仍可放进标准容器，也可用 `std::construct_at` 或 placement new 在已有存储上构造 |
+
+「不能直接 `new`」挡住的是 `new fxstr::fixed_string<N>` 这类写法。标准容器先分配存储，再用 `::new (地址) 对象(...)` 在存储上原地构造元素，`std::construct_at` 同理。自己写 placement new 时也要写 `::new`，因为类作用域里被删除的 `operator new` 会挡住不带 `::` 的写法。
 
 ### 编译期语义与 `consteval` 边界
 
@@ -340,7 +341,7 @@ static_assert(tag.back() == 't');
 
 ### 迭代器
 
-连续且不可变，`iterator` 与 `const_iterator` 是同一类型：`&*begin() == data()`，`end() - begin() == N`。
+`iterator` 与 `const_iterator` 是同一个类型，都是 `const CharT*`：只能读，不能通过迭代器修改字符。字符连续存放，`begin()` 指向 `data()`，`end()` 指向 `data() + N`，所以支持随机访问，也能用于范围 `for` 和标准算法。
 
 ```cpp
 constexpr const_iterator begin() const noexcept;            // 另有 end / cbegin / cend
