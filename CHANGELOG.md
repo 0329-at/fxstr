@@ -4,7 +4,7 @@ All notable changes to fxstr are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.0] - 2026-12-17
+## [1.1.0] - 2026-12-18
 
 ### Added
 
@@ -35,12 +35,11 @@ All notable changes to fxstr are documented here. The format follows
 - `operator+` and `substr()` now build their result in place, in one pass, instead of
   copying through a temporary array and the iterator-pair constructor. Signatures,
   `consteval` and `noexcept` are unchanged.
-- The examples print with `fmt::println` directly instead of `std::cout << fmt::format(...)`
-  and no longer include `<iostream>`. The test suite covers strings with embedded `'\0'`.
-- The examples print through `fmt` instead of `std::format` (the test suite links `fmt`
-  too), so a C++20 toolchain without `<format>` can build them. `fmt` and GoogleTest are
-  optional development dependencies fetched by xmake; the header-only library itself
-  stays zero-dependency.
+- The examples print with `fmt::println` instead of `std::cout << fmt::format(...)` and
+  no longer include `<iostream>`. They print through `fmt` rather than `std::format`, so
+  a C++20 toolchain without `<format>` can build them; the test suite links `fmt` too and
+  covers strings with embedded `'\0'`. `fmt` and GoogleTest are optional development
+  dependencies fetched by xmake; the header-only library itself stays zero-dependency.
 - The `cxxstd` option is gone: the library, tests and examples are built as C++20. The
   CI workflow keeps the four-platform build matrix, the no-exceptions pair, the negative
   compile tests and the sanitizers, and adds a CMake job.
