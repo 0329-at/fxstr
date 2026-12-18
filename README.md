@@ -6,9 +6,58 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A zero-dependency, header-only C++20 library providing the P3094R6
-`fixed_string` interface. The capacity is part of the type, so a string can be passed as a
-non-type template parameter and validated while the program is compiled.
+A zero-dependency, header-only C++20 library providing the P3094R6 `fixed_string` interface. The length is part of the type, so a string can be passed as a non-type template parameter (NTTP) and checked at compile time.
+
+This guide is organized around getting started and understanding the design; the [API quick reference](#api-quick-reference) below lists the key signatures of every member.
+
+## Contents
+
+- [Why it exists](#why-it-exists)
+- [Quick start](#quick-start)
+- [Typical use cases](#typical-use-cases)
+- [Design notes](#design-notes)
+- [API quick reference](#api-quick-reference)
+- [Common pitfalls](#common-pitfalls)
+- [Building and testing](#building-and-testing)
+- [Project layout](#project-layout)
+- [License](#license)
+
+## Why it exists
+
+C++20 non-type template parameters (NTTPs) must be structural types, and none of the existing string types fits:
+
+- `const char*` does not work: the standard forbids a pointer NTTP from pointing at a string literal, and the address of a literal is implementation-defined and may differ across translation units.
+- `std::array<char, N>` needs one type per length and still leaves the trailing `'\0'` and comparisons to you.
+- `std::string_view` has to wait for P3861R1 in C++26, and its equivalence compares pointers rather than contents.
+
+So why not make it a view?
+
+- 16 bytes (on a 64-bit platform) is bigger than a short string itself;
+- concatenation and substring results risk dangling;
+- NTTP equivalence would compare addresses.
+
+The conclusion: `fixed_string` is a string whose length lives in the type, whose contents compare by value, and which can be used as a template argument.
+
+## Quick start
+
+### Installation
+
+#### Copy the header
+
+```cpp
+// Add path/to/fxstr/include to the include path, then:
+#include <fixed_string.hpp>
+```
+
+#### xmake
+
+```lua
+add_includedirs("path/to/fxstr/include", { public = true })
+```
+
+### First example
+
+Validate IPv4 at compile time with `consteval`:
 
 ```cpp
 #include <cstdint>
@@ -45,74 +94,24 @@ static_assert(!is_valid_ipv4<"192.168.1.256">());
 static_assert(!is_valid_ipv4<"192.168.01.1">());
 ```
 
-## Contents
+### Requirements
 
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Usage](#usage)
-- [API](#api)
-- [Configuration](#configuration)
-- [Compile-time semantics](#compile-time-semantics)
-- [Building from source](#building-from-source)
-- [Tests](#tests)
-- [Differences from P3094R6](#differences-from-p3094r6)
-- [Project layout](#project-layout)
-- [License](#license)
+The length is deduced from the initializer (`fxstr::fixed_string s = "abc";`), which relies on class template argument deduction (CTAD) for alias templates (P1814R0). The first releases that implement it are the minimum:
 
-## Requirements
-
-The length is deduced from the initializer (`fxstr::fixed_string s = "abc";`), which
-requires class template argument deduction for alias templates (P1814R0). The first
-releases that implement it are the minimum:
-
-| Compiler  | Minimum version   |
-| --------- | ----------------- |
-| GCC       | 13.1              |
-| Clang     | 19.1              |
-| MSVC      | 19.27 (VS 2019 16.7) |
+| Compiler | Minimum version |
+| -------- | --------------- |
+| GCC | 13.1 |
+| Clang | 19.1 |
+| MSVC | 19.27 (VS 2019 16.7) |
 | Apple Clang | 17.0 (Xcode 16.3) |
 
-`std::format` support is optional. It is used when the standard library provides
-`<format>` (GCC 13, libc++ 17, MSVC 19.30); without it, the formatting specialization is
-simply not declared. The examples print through `fmt` instead, so they build with a C++20
-toolchain whose standard library has no `<format>` yet.
+`std::format` support is optional: it is enabled when the standard library provides `<format>`, and otherwise no `std::formatter` specialization is declared. The examples print with fmt, so they do not require `<format>` from the standard library. On MSVC 19.27 (and every released version so far) the per-character form cannot deduce the length. See "Common pitfalls" for details.
 
-MSVC 19.27 deduces the length from a string literal, but not when the characters are
-passed one by one (`fixed_string{'a', 'b'}`). This is a gap in MSVC's P1814R0
-implementation that persists in every released version, so passing the length explicitly is
-the only option there; GCC and Clang deduce both forms.
+## Typical use cases
 
-The configure step runs a small probe and stops with a readable message when the compiler
-is older than the table above.
+### Unit symbols
 
-## Installation
-
-### Copy the header
-
-```cpp
-// Add path/to/fxstr/include to the include path, then:
-#include <fixed_string.hpp>
-```
-
-### xmake
-
-```lua
-add_includedirs("path/to/fxstr/include", { public = true })
-```
-
-## Usage
-
-The type is immutable: its size is fixed, its bytes are the characters plus a terminating
-`'\0'`, and every copy is independent.
-
-```cpp
-constexpr fxstr::fixed_string method = "GET";
-constexpr fxstr::fixed_string path = "/users/42";
-constexpr auto request_line = method + ' ' + path;
-static_assert(request_line == "GET /users/42");
-```
-
-Any `fixed_string` can be used as a non-type template parameter:
+Put the symbol into the type as an NTTP, so a wrong symbol fails to compile:
 
 ```cpp
 template <fxstr::fixed_string Symbol, int Scale>
@@ -125,73 +124,179 @@ using kilometre = unit<"km", 1000>;
 static_assert(kilometre::symbol == "km");
 ```
 
-Strings built at runtime use the iterator-pair or per-character constructor, because the
-literal constructor is `consteval`:
+### Compile-time HTTP request line parsing
+
+Use `find` and `substr<Pos, Count>()` to move the HTTP request-line format checks from runtime to compile time: `Pos` and `Count` of `substr` are template parameters, so the result type carries its length; inside a dependent template, a member template is called as `.template substr<...>()`.
+
+```cpp
+template <fxstr::fixed_string Request>
+struct request_line {
+    static constexpr std::size_t npos = fxstr::fixed_string<0>::npos;
+
+    static constexpr std::size_t method_end = Request.find(' ');
+    static constexpr std::size_t path_end =
+        method_end == npos ? npos : Request.find(' ', method_end + 1);
+
+    static constexpr auto verb = Request.template substr<0, method_end == npos ? 0 : method_end>();
+    static constexpr auto path = Request.template substr<
+        method_end == npos ? 0 : method_end + 1,
+        (method_end == npos || path_end == npos) ? 0 : path_end - method_end - 1>();
+    static constexpr auto version = Request.template substr<path_end == npos ? 0 : path_end + 1>();
+
+    static constexpr bool valid =
+        method_end != npos && path_end != npos && path.starts_with('/') &&
+        (verb == "GET" || verb == "POST" || verb == "PUT" || verb == "DELETE") &&
+        (version == "HTTP/1.1" || version == "HTTP/2");
+};
+
+using get_user = request_line<"GET /users/42 HTTP/1.1">;
+static_assert(get_user::valid);
+static_assert(get_user::verb == "GET");
+static_assert(get_user::path == "/users/42");
+static_assert(get_user::version == "HTTP/1.1");
+
+static_assert(!request_line<"GET /users/42">::valid);          // missing version
+static_assert(!request_line<"FETCH /users HTTP/1.1">::valid);  // unsupported method
+static_assert(!request_line<"GET users HTTP/1.1">::valid);     // path does not start with '/'
+static_assert(!request_line<"POST /orders HTTP/1.0">::valid);  // unsupported version
+```
+
+### Runtime command dispatch
+
+Commands known only at runtime use `fixed_string<4>` as the key: `std::hash` shares its implementation with `std::string_view`, so strings with equal contents hash the same and can go straight into `std::unordered_map`. A string read from a stream at runtime is built from stream iterators; the constructor accepts single-pass input iterators and a sentinel, and checks the length as it copies.
+
+```cpp
+using command = fxstr::fixed_string<4>;
+
+constexpr command ping = "PING";
+constexpr command size = "SIZE";
+constexpr command quit = "QUIT";
+
+struct route {
+    std::string_view action;
+    int status;
+};
+
+const std::unordered_map<command, route> routes{
+    {ping, {"reply with pong", 200}},
+    {size, {"report the payload size", 200}},
+    {quit, {"close the session", 204}},
+};
+
+void dispatch(std::istream& input)
+{
+    // Constructed at runtime from stream iterators; the length is checked while copying
+    const command verb{std::istreambuf_iterator<char>(input),
+                       std::istreambuf_iterator<char>()};
+    if (const auto it = routes.find(verb); it != routes.end()) {
+        std::cout << it->second.action << '\n';
+    }
+}
+```
+
+## Design notes
+
+### Type model and hard constraints
+
+`basic_fixed_string<CharT, N>` stores `N` characters and a trailing `'\0'` directly in the object:
+
+| Property | Constraint |
+| -------- | ---------- |
+| `data_` | public and the only data member (a structural type requires public members) |
+| Size | `sizeof(basic_fixed_string<CharT, N>) == N + 1` |
+| Copy | trivially copyable: a copy is a byte copy |
+| Layout | standard layout |
+| Default construction | none except for `fixed_string<0>` (the empty argument call for `fixed_string<0>` lands on the per-character constructor) |
+| Mutability | immutable: no member modifies a single character, and `iterator` and `const_iterator` are the same type |
+| Value semantics | every copy is independent |
+| Allocation | `operator new` and `operator new[]` are deleted; placement new through `::new` is kept (the class-scope deleted declarations shadow the unqualified form), so standard containers and `std::construct_at` can store it, but it cannot be heap-allocated |
+
+### Compile-time semantics and the `consteval` boundary
+
+As in P3094R6, the literal constructor and the operators that take a literal (`+`, `==`, `<=>`) are `consteval`, so a call requires its arguments to be constant expressions. Constructing a runtime object from a literal is allowed (`a{"abc"}` and `b("abc")` both compile); what actually fails to compile is combining a runtime object with a literal, or comparing it against one, with the error `call to consteval function ... is not a constant expression`:
+
+```cpp
+fxstr::fixed_string<3> a{"abc"};   // OK: the literal makes the consteval call a constant expression
+fxstr::fixed_string<3> b("abc");   // OK
+
+void f(fxstr::fixed_string<3> runtime_value)
+{
+    auto bad = runtime_value + "de";         // error: the consteval call is not a constant expression
+    bool bad2 = runtime_value == "abc";      // error: same as above
+    bool ok = runtime_value.view() == "abc"; // OK: compare through view()
+}
+```
+
+What works at runtime: construct from an iterator pair, copy an existing `constexpr` value, or compare through `view()`.
+
+### Single-pass construction and `concat`
+
+Each step of a chained `operator+` copies every character accumulated so far into a new value, so the total number of copies grows quadratically with the chain length. `concat` walks the parts once and writes them straight into the result; the total grows linearly with the number of characters.
+
+```cpp
+template <class... Parts>
+[[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept;   // fixed_string and single-character arguments
+template <class... Parts>
+[[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // when any argument is a character array
+```
+
+- Arguments can be `fixed_string`, character arrays (string literals or array variables) or single characters; characters must use a supported character type (`char`, `wchar_t`, `char8_t`, `char16_t`, `char32_t`), all arguments must share one character type, and there must be at least one argument.
+- Other scalar types, pointers, and arrays or `fixed_string`s of non-character types are rejected.
+- The result is `basic_fixed_string<CharT, total>` (`fixed_string` when the character type is `char`); its length is the sum of the part lengths, computed at compile time.
+- When any argument is a character array the `consteval` overload is chosen, consistent with the literal overloads of `operator+`; every array part must be NUL-terminated.
+
+```cpp
+constexpr fxstr::fixed_string<3> verb = "GET";
+constexpr fxstr::fixed_string<7> suffix = " /index";
+static_assert(fxstr::concat(verb, suffix) == "GET /index");
+static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
+```
+
+### Contract checks
+
+Preconditions are configured with `FXSTR_ASSERT`; defining `FXSTR_NO_CHECKS` removes the checks entirely:
+
+| Macro | Default | Effect |
+| ----- | ------- | ------ |
+| `FXSTR_ASSERT` | `assert` | Called when a runtime precondition does not hold. |
+| `FXSTR_NO_CHECKS` | undefined | Removes the checks entirely; a violated precondition is undefined behaviour. |
+
+Exceptions are not required: when enabled, `at()` throws `std::out_of_range`; otherwise it calls `std::abort()`. A precondition violated during constant evaluation is a compile error; at runtime it terminates the process.
+
+### Differences from P3094R6
+
+On top of P3094R6, fxstr provides the extensions in the table below; the non-member `swap` is found via ADL (argument-dependent lookup).
+
+| Feature | fxstr | P3094R6 |
+| ------- | ----- | ------- |
+| `substr<Pos, Count>` | Provided | Not provided |
+| Searching functions | Provided | Not provided |
+| `concat(...)` | Provided | Not provided |
+| `npos` | Provided | Not provided |
+| Non-member `swap` (ADL) | Provided | Not provided |
+| Stream output for `char8_t`, `char16_t`, `char32_t` | A dedicated `static_assert` diagnostic | Not provided |
+| Contract checks (`FXSTR_ASSERT`, `FXSTR_NO_CHECKS`) | Provided, configurable | Only specifies undefined behaviour |
+
+Literal construction, comparison and concatenation are `consteval` in both, and both rely on alias template CTAD.
+
+## API quick reference
+
+Grouped by purpose into 11 sections; each lists only the key signatures. `fixed_string<N>` is an alias template for `basic_fixed_string<char, N>`, and likewise for the other character types.
+
+### Construction
+
+Per-character form, `consteval` literal, iterator pair; the length can be deduced from a literal (alias template CTAD).
+
+```cpp
+constexpr explicit basic_fixed_string(Chars... chars) noexcept;     // one character per argument, exactly N
+consteval basic_fixed_string(const CharT (&text)[N + 1]) noexcept;  // literal, constant expressions only
+constexpr basic_fixed_string(It first, S last);                     // iterator pair, length must be exactly N
+```
 
 ```cpp
 std::string_view input = "runtime";
 fxstr::fixed_string<7> text(input.begin(), input.end());
 ```
-
-Searching and slicing work like `std::string_view`:
-
-```cpp
-constexpr fxstr::fixed_string url = "https://example.com/index.html";
-
-static_assert(url.starts_with("https://"));
-static_assert(url.ends_with(".html"));
-static_assert(url.find("example") == 8);
-static_assert(url.substr<8, 7>() == "example");
-```
-
-Formatting uses the `std::string_view` formatter, so width and alignment work as usual:
-
-```cpp
-std::string line = std::format("{:>8}", fxstr::fixed_string{"fxstr"});
-```
-
-## API
-
-`basic_fixed_string<CharT, N>` holds exactly `N` characters plus a trailing `'\0'`. Every
-member is `constexpr`; nothing allocates and no member is virtual.
-
-```cpp
-namespace fxstr {
-
-template <class CharT, std::size_t N>
-class basic_fixed_string;
-
-template <std::size_t N> using fixed_string = basic_fixed_string<char, N>;
-template <std::size_t N> using fixed_u8string = basic_fixed_string<char8_t, N>;
-template <std::size_t N> using fixed_u16string = basic_fixed_string<char16_t, N>;
-template <std::size_t N> using fixed_u32string = basic_fixed_string<char32_t, N>;
-template <std::size_t N> using fixed_wstring = basic_fixed_string<wchar_t, N>;
-
-}  // namespace fxstr
-```
-
-`size_type` is `std::size_t`, `difference_type` is `std::ptrdiff_t`. `iterator` is the same
-type as `const_iterator`; the string is immutable after construction.
-
-### Construction
-
-```cpp
-template <class... Chars>
-    requires (std::same_as<Chars, CharT> && ...) && (sizeof...(Chars) == N)
-constexpr explicit basic_fixed_string(Chars... chars) noexcept;
-
-consteval basic_fixed_string(const CharT (&text)[N + 1]) noexcept;
-
-template <std::input_iterator It, std::sentinel_for<It> S>
-constexpr basic_fixed_string(It first, S last);
-```
-
-- **Per-character form** — one argument per character; the count must equal `N`.
-- **String literal** — `consteval`, so the characters are copied while compiling. The
-  literal's length must equal `N`.
-- **Iterator pair** — copies exactly `N` characters and accepts single-pass input
-  iterators; it is a precondition that the range contains exactly `N` characters.
-- The copy constructor and copy assignment are defaulted; the type is trivially copyable.
 
 ```cpp
 constexpr fxstr::fixed_string<3> tag{'g', 'e', 't'};
@@ -200,21 +305,14 @@ const std::string source = "abc";
 const fxstr::fixed_string<3> from_iterators(source.begin(), source.end());
 ```
 
-The length is deduced from a literal through the alias template, `fxstr::fixed_string s =
-"abc";`, that is P1814R0 (see Requirements). Passing the characters one by one is deduced
-the same way on GCC and Clang; MSVC needs the explicit size.
-
 ### Capacity
 
+`size`, `length`, `max_size` and `empty` are static data members (`std::integral_constant` / `std::bool_constant`), usable both as values and as calls: `s.size` and `s.size()` both work.
+
 ```cpp
-static constexpr std::integral_constant<size_type, N> size;
-static constexpr std::integral_constant<size_type, N> length;
-static constexpr std::integral_constant<size_type, N> max_size;
+static constexpr std::integral_constant<size_type, N> size, length, max_size;
 static constexpr std::bool_constant<N == 0> empty;
 ```
-
-These are static data members, not functions, so both `s.size()` and `decltype(s)::size`
-work without touching the object. `length` is spelled the same as in `std::string_view`.
 
 ```cpp
 constexpr fxstr::fixed_string<5> name = "fxstr";
@@ -224,17 +322,14 @@ static_assert(fxstr::fixed_string<0>::empty);
 
 ### Element access
 
-```cpp
-constexpr const_reference operator[](size_type pos) const;
-constexpr const_reference at(size_type pos) const;
-constexpr const_reference front() const;
-constexpr const_reference back() const;
-```
+Reads a single character; `operator[]` does not throw — a violated precondition is handled by the contract check (terminates by default, undefined behaviour under `FXSTR_NO_CHECKS`).
 
-- `operator[]` does not check; `pos < N` is a precondition.
-- `at` throws `std::out_of_range` when exceptions are enabled, calls `std::abort()` when
-  they are disabled.
-- `front` and `back` require a non-empty string.
+```cpp
+constexpr const_reference operator[](size_type pos) const;  // precondition pos < N, handled by the contract check (terminates by default)
+constexpr const_reference at(size_type pos) const;          // throws std::out_of_range when out of range
+constexpr const_reference front() const;                    // precondition: non-empty
+constexpr const_reference back() const;                     // precondition: non-empty
+```
 
 ```cpp
 constexpr fxstr::fixed_string<3> tag = "get";
@@ -245,18 +340,12 @@ static_assert(tag.back() == 't');
 
 ### Iterators
 
-```cpp
-constexpr const_iterator begin() const noexcept;
-constexpr const_iterator end() const noexcept;
-constexpr const_iterator cbegin() const noexcept;
-constexpr const_iterator cend() const noexcept;
-constexpr const_reverse_iterator rbegin() const noexcept;
-constexpr const_reverse_iterator rend() const noexcept;
-constexpr const_reverse_iterator crbegin() const noexcept;
-constexpr const_reverse_iterator crend() const noexcept;
-```
+Contiguous and immutable; `iterator` and `const_iterator` are the same type: `&*begin() == data()` and `end() - begin() == N`.
 
-Contiguous and immutable: `&*begin() == data()` and `end() - begin() == N`.
+```cpp
+constexpr const_iterator begin() const noexcept;            // also end / cbegin / cend
+constexpr const_reverse_iterator rbegin() const noexcept;   // also rend / crbegin / crend
+```
 
 ```cpp
 constexpr fxstr::fixed_string<3> tag = "get";
@@ -268,15 +357,14 @@ for (char c : tag) {
 
 ### Data and views
 
+Exposes the underlying character array and a `std::basic_string_view`; `data()[N] == '\0'` always holds.
+
 ```cpp
-constexpr const_pointer data() const noexcept;
+constexpr const_pointer data() const noexcept;                      // data()[N] == '\0'
 constexpr const_pointer c_str() const noexcept;
 constexpr std::basic_string_view<CharT> view() const noexcept;
-constexpr operator std::basic_string_view<CharT>() const noexcept;
+constexpr operator std::basic_string_view<CharT>() const noexcept;  // implicit conversion
 ```
-
-The array is always terminated: `data()[N] == '\0'`, which `c_str()` relies on. The
-implicit conversion lets a `fixed_string` be passed to anything that takes a `string_view`.
 
 ```cpp
 constexpr fxstr::fixed_string<5> name = "fxstr";
@@ -286,13 +374,12 @@ std::string_view borrowed = name;
 
 ### Substring
 
+`Pos` and `Count` of `substr<Pos, Count>()` are both template parameters; the result type carries its length, and out-of-range indices are checked at compile time (`Pos <= N`, `Pos + Count <= N`).
+
 ```cpp
 template <size_type Pos = 0, size_type Count = N - Pos>
 constexpr basic_fixed_string<CharT, Count> substr() const noexcept;
 ```
-
-Both arguments are template parameters, so the result type carries the exact length and no
-runtime length is stored. `Pos <= N` and `Pos + Count <= N` are checked while compiling.
 
 ```cpp
 constexpr fxstr::fixed_string<10> request = "GET /index";
@@ -304,24 +391,14 @@ static_assert(path == "/index");
 
 ### Searching
 
+Everything forwards to the same-named `std::basic_string_view` operation; `npos` has the same value.
+
 ```cpp
 static constexpr size_type npos = static_cast<size_type>(-1);
-
-constexpr bool starts_with(std::basic_string_view<CharT> prefix) const noexcept;
-constexpr bool starts_with(CharT ch) const noexcept;
-constexpr bool ends_with(std::basic_string_view<CharT> suffix) const noexcept;
-constexpr bool ends_with(CharT ch) const noexcept;
-constexpr bool contains(std::basic_string_view<CharT> needle) const noexcept;
-constexpr bool contains(CharT ch) const noexcept;
-constexpr size_type find(std::basic_string_view<CharT> needle, size_type pos = 0) const noexcept;
-constexpr size_type find(CharT ch, size_type pos = 0) const noexcept;
-constexpr size_type rfind(std::basic_string_view<CharT> needle, size_type pos = npos) const noexcept;
-constexpr size_type rfind(CharT ch, size_type pos = npos) const noexcept;
+constexpr bool starts_with(std::basic_string_view<CharT> prefix) const noexcept;  // also a CharT overload, plus ends_with / contains
+constexpr size_type find(std::basic_string_view<CharT> needle, size_type pos = 0) const noexcept;  // also a CharT overload; rfind defaults pos = npos
 constexpr int compare(std::basic_string_view<CharT> other) const noexcept;
 ```
-
-Each one forwards to the same `std::basic_string_view` operation, so `npos` has the value
-`std::basic_string_view<CharT>::npos` and the results match the standard library.
 
 ```cpp
 constexpr fxstr::fixed_string<10> request = "GET /index";
@@ -332,77 +409,56 @@ static_assert(request.find('/') == 4);
 static_assert(request.rfind('.') == fxstr::fixed_string<11>::npos);
 ```
 
+```cpp
+constexpr fxstr::fixed_string url = "https://example.com/index.html";
+
+static_assert(url.starts_with("https://"));
+static_assert(url.ends_with(".html"));
+static_assert(url.find("example") == 8);
+static_assert(url.substr<8, 7>() == "example");
+```
+
 ### Concatenation
+
+`operator+` has five overloads and `concat` has two; the result length is computed at compile time, and overloads that take a literal or character array are `consteval`.
 
 ```cpp
 template <std::size_t N2>
-constexpr basic_fixed_string<CharT, N + N2>
-operator+(const basic_fixed_string& lhs, const basic_fixed_string<CharT, N2>& rhs) noexcept;
-
-constexpr basic_fixed_string<CharT, N + 1>
-operator+(const basic_fixed_string& lhs, CharT rhs) noexcept;
-
-constexpr basic_fixed_string<CharT, 1 + N>
-operator+(CharT lhs, const basic_fixed_string& rhs) noexcept;
-
+constexpr basic_fixed_string<CharT, N + N2> operator+(const basic_fixed_string&, const basic_fixed_string<CharT, N2>&) noexcept;
+constexpr basic_fixed_string<CharT, N + 1> operator+(const basic_fixed_string&, CharT) noexcept;  // a separate overload puts the character on the left
 template <std::size_t N2>
-consteval basic_fixed_string<CharT, N + N2 - 1>
-operator+(const basic_fixed_string& lhs, const CharT (&rhs)[N2]) noexcept;
-
-template <std::size_t N1>
-consteval basic_fixed_string<CharT, N1 + N - 1>
-operator+(const CharT (&lhs)[N1], const basic_fixed_string& rhs) noexcept;
+consteval basic_fixed_string<CharT, N + N2 - 1> operator+(const basic_fixed_string&, const CharT (&rhs)[N2]) noexcept;  // a separate overload puts the literal on the left
+template <class... Parts> [[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept;   // fixed_string and single characters
+template <class... Parts> [[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // when any argument is a character array
 ```
-
-The result length is computed while compiling. Overloads that take a literal are `consteval`,
-so they cannot be used at runtime; build a `constexpr` string first.
 
 ```cpp
 constexpr fxstr::fixed_string<3> verb = "GET";
 constexpr fxstr::fixed_string<7> suffix = " /index";
 static_assert(verb + suffix == "GET /index");
-static_assert(verb + " /index" == "GET /index");   // consteval overload
+static_assert(verb + " /index" == "GET /index");   // the consteval overload
 static_assert('#' + verb == "#GET");
 ```
 
-`fxstr::concat` joins any number of parts in a single pass, so the cost grows with the
-total number of characters instead of the square of the chain length.
-
 ```cpp
-template <class... Parts>
-[[nodiscard]] constexpr auto concat(const Parts&... parts) noexcept;   // fixed_string and single-character parts
-template <class... Parts>
-[[nodiscard]] consteval auto concat(const Parts&... parts) noexcept;   // when a part is a character array
-```
-
-- Parts are `fixed_string`s, character arrays (string literals or array variables) or single
-  characters of the supported character types (`char`, `wchar_t`, `char8_t`, `char16_t`,
-  `char32_t`); all of them must use the same character type, and there must be at least one.
-  Other scalar types, pointers and non-character arrays or `fixed_string`s are rejected.
-- The result is a `basic_fixed_string<CharT, total>` (a `fixed_string` when the character
-  type is `char`) whose length is the sum of the part lengths, computed while compiling. The
-  overload that takes a character array is `consteval`, like the literal overloads of
-  `operator+`, and requires every array part to be NUL-terminated.
-
-```cpp
-constexpr fxstr::fixed_string<3> verb = "GET";
-constexpr fxstr::fixed_string<7> suffix = " /index";
-static_assert(fxstr::concat(verb, suffix) == "GET /index");
-static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
+constexpr fxstr::fixed_string method = "GET";
+constexpr fxstr::fixed_string path = "/users/42";
+constexpr auto request_line = method + ' ' + path;
+static_assert(request_line == "GET /users/42");
 ```
 
 ### Comparison
 
+`operator==` and `operator<=>` compare across lengths and order lexicographically; the overloads against literals are `consteval`.
+
 ```cpp
 template <std::size_t N2>
 constexpr bool operator==(const basic_fixed_string&, const basic_fixed_string<CharT, N2>&) noexcept;
-
 template <std::size_t N2>
 constexpr auto operator<=>(const basic_fixed_string&, const basic_fixed_string<CharT, N2>&) noexcept;
+template <std::size_t N2>
+consteval bool operator==(const basic_fixed_string&, const CharT (&rhs)[N2]) noexcept;  // operator<=> likewise
 ```
-
-Literal overloads of `==` and `<=>` are `consteval`, so they only work in constant
-expressions; compare through `view()` at runtime. Ordering is lexicographical.
 
 ```cpp
 constexpr fxstr::fixed_string<3> a = "abc";
@@ -413,37 +469,40 @@ static_assert(a == "abc");
 
 ### Hashing, formatting and stream output
 
+`std::hash` shares its implementation with `std::string_view`, so strings with equal contents can be used directly as keys in unordered containers; `std::formatter` is declared when the standard library provides `<format>`, and `operator<<` is always provided.
+
 ```cpp
 template <class CharT, std::size_t N>
-struct std::hash<fxstr::basic_fixed_string<CharT, N>>
-    : std::hash<std::basic_string_view<CharT>> {};
+struct std::hash<fxstr::basic_fixed_string<CharT, N>> : std::hash<std::basic_string_view<CharT>> {};
 
 template <class CharT, std::size_t N>
 struct std::formatter<fxstr::basic_fixed_string<CharT, N>, CharT>
-    : std::formatter<std::basic_string_view<CharT>, CharT> {};
-```
+    : std::formatter<std::basic_string_view<CharT>, CharT> {};  // when <format> is available
 
-`std::hash` is shared with `std::string_view`, so equal strings hash equally and the string
-can be used as an unordered container key. `std::formatter` is present when `<format>` is
-available and supports width, alignment and fill.
+friend std::basic_ostream<CharT>& operator<<(std::basic_ostream<CharT>& os,
+                                             const basic_fixed_string& str);
+```
 
 ```cpp
 constexpr fxstr::fixed_string<5> name = "fxstr";
-std::unordered_map<fxstr::fixed_string<5>, int> counts;   // hash + equality
+std::unordered_map<fxstr::fixed_string<5>, int> counts;   // hash and equality
 std::cout << name << '\n';                                // operator<<
 std::format("{:>8}", name);                               // "   fxstr"
 ```
 
+```cpp
+std::string line = std::format("{:>8}", fxstr::fixed_string{"fxstr"});
+```
+
 ### Swapping
+
+The member `swap` and the non-member `swap` (ADL) exchange characters in place; both strings must have the same type.
 
 ```cpp
 constexpr void swap(basic_fixed_string& other) noexcept;
-
 template <class CharT, std::size_t N>
 constexpr void swap(basic_fixed_string<CharT, N>& lhs, basic_fixed_string<CharT, N>& rhs) noexcept;
 ```
-
-Exchanges the characters in place; both strings must have the same type.
 
 ```cpp
 constexpr fxstr::fixed_string<3> left_source = "abc";
@@ -453,94 +512,53 @@ fxstr::fixed_string<3> right = right_source;
 left.swap(right);   // left == "xyz"
 ```
 
-## Configuration
+## Common pitfalls
 
-| Macro             | Default | Effect |
-| ----------------- | ------- | ------ |
-| `FXSTR_ASSERT`    | `assert` | Called when a runtime precondition fails. |
-| `FXSTR_NO_CHECKS` | not defined | Removes the checks entirely; a violated precondition becomes undefined behaviour. |
+1. A `consteval` call requires its arguments to be constant expressions: constructing a runtime object from a literal is fine (`fxstr::fixed_string<3> a{"abc"};` compiles), but combining or comparing a runtime object with a literal (`a + "de"`, `a == "abc"`) fails with `call to consteval function ... is not a constant expression`; compare through `view()`, or copy from an existing `constexpr` value first.
+2. MSVC 19.27 and every released version so far cannot deduce the length from the per-character form (`fxstr::fixed_string{'a', 'b'}`); spell it explicitly (`fxstr::fixed_string<2>{'a', 'b'}`). GCC and Clang deduce both the literal and the per-character form.
+3. Different lengths are different types: `fixed_string<3>` cannot be passed directly where `fixed_string<4>` is expected; when you need another length, construct it from a literal, cut a longer string with `substr<Pos, Count>()`, or construct from a runtime input range with an iterator pair.
+4. After defining `FXSTR_NO_CHECKS` a violated precondition is undefined behaviour: for example, calling `operator[](5)` on a string of length 3 no longer triggers a check and reads out of bounds directly (`at()` is not affected by this macro; it still throws `std::out_of_range` or terminates the process).
+5. `concat` requires all arguments to share one character type and rejects scalars, pointers, and arrays or `fixed_string`s of non-character types.
 
-Exceptions are not required. `at` throws `std::out_of_range` when exceptions are enabled
-and calls `std::abort()` otherwise. Precondition violations are compile errors during
-constant evaluation and terminate the process at runtime.
+## Building and testing
 
-## Compile-time semantics
-
-Following P3094R6, the literal constructor and the operators taking string literals are
-`consteval`, so every call requires its arguments to be constant expressions. Building a
-`fixed_string` from a literal is fine — the literal makes the call a constant expression —
-but combining a runtime object with a literal, by concatenation or comparison, fails to
-compile:
-
-```cpp
-fxstr::fixed_string<3> a{"abc"};   // ok: the literal makes the consteval call a constant expression
-
-void f(fxstr::fixed_string<3> runtime_value)
-{
-    auto bad = runtime_value + "de";         // error: consteval call is not a constant expression
-    bool bad2 = runtime_value == "abc";      // error: same
-    bool ok = runtime_value.view() == "abc"; // ok: compare through view()
-}
-```
-
-## Building from source
+The tests use GoogleTest and the examples print with fmt; xmake installs both automatically through `add_requires`:
 
 ```bash
-xmake f -y                        # Windows without MSVC: xmake f -p mingw -y
+xmake f -y                        # on Windows without MSVC use xmake f -p mingw -y instead
 xmake build fxstr_test example_01_unit_symbols example_02_http_request example_03_runtime_dispatch
 xmake run example_02_http_request
 xmake test
 ```
 
-The test and example targets are opt-in, so a bare `xmake` builds only the header-only
-library.
+The test and example targets are opt-in, so a bare `xmake` builds only the library itself.
 
-## Tests
-
-The test suite uses GoogleTest and fmt, which xmake installs automatically:
+Run a single test suite:
 
 ```bash
-xmake test
 xmake run fxstr_test --gtest_filter='Search.*'
 ```
 
-| File | Covers |
-| ---- | ------ |
-| `test/construction_test.cpp` | constructors and deduction guides |
-| `test/access_test.cpp` | capacity, element access, iterators, substrings |
+| File | Coverage |
+| ---- | -------- |
+| `test/construction_test.cpp` | Constructors and deduction guides |
+| `test/access_test.cpp` | Capacity, element access, iterators, substring |
 | `test/search_test.cpp` | `starts_with`, `ends_with`, `contains`, `find`, `rfind`, `compare` |
-| `test/search_differential_test.cpp` | the search helpers checked against `std::string_view` on random input |
-| `test/interop_test.cpp` | concatenation, comparison, swap, hashing, formatting |
-| `test/spec_test.cpp` | the member types, capacity members and signatures required by P3094R6 |
-| `test/concat_test.cpp` | `concat` agrees with the `operator+` chain |
+| `test/search_differential_test.cpp` | Searching functions compared item by item against `std::string_view` on random input |
+| `test/interop_test.cpp` | Concatenation, comparison, `swap`, hashing, formatting |
+| `test/spec_test.cpp` | Member types, capacity members and function signatures required by P3094R6 |
+| `test/concat_test.cpp` | Agreement between `concat` and chains of `operator+` |
 
-`test/negative/` is a standalone CMake script whose snippets are all misuses that must fail
-to compile; the configure step fails if one of them is accepted.
-`cmake -S test/negative -B negative` runs it.
-
-## Differences from P3094R6
-
-| Feature | fxstr | P3094R6 |
-| ------- | ----- | ------- |
-| `substr<Pos, Count>` | provided | not provided |
-| Searching helpers | provided | not provided |
-| `concat(...)` | provided | not provided |
-| `npos` | provided | not provided |
-| Non-member `swap` (ADL) | provided | not provided |
-| Streams for `char8_t`, `char16_t`, `char32_t` | dedicated `static_assert` diagnostic | not provided |
-| Contract checks (`FXSTR_ASSERT`, `FXSTR_NO_CHECKS`) | provided, configurable | unspecified behaviour only |
-
-Literal construction, comparison and concatenation are `consteval` in both, and both
-require alias-template CTAD.
+`test/negative/` is a standalone CMake script: each snippet is a misuse that must fail to compile, and the configure step fails if any snippet is accepted. Run it with `cmake -S test/negative -B negative`.
 
 ## Project layout
 
-```
+```text
 include/fixed_string.hpp   the library
-test/                      GoogleTest suite and the negative compile tests
+test/                      GoogleTest suite and negative compile tests
 examples/                  unit symbols, HTTP request line, runtime dispatch
 ```
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
