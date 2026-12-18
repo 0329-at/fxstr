@@ -1,5 +1,8 @@
-// concat() must agree with the operator+ chain byte for byte, and the result must keep
-// the zero-overhead guarantees of the class.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 0329-at
+//
+/// @file concat_test.cpp
+/// @brief concat() agrees with the operator+ chain and keeps the layout guarantees.
 #include <fixed_string.hpp>
 
 #include <gtest/gtest.h>
@@ -43,7 +46,7 @@ constexpr fxstr::fixed_u8string<2> u8ab = u8"ab";
 static_assert(fxstr::concat(u8ab, u8"c") == u8"abc");
 #endif
 
-// The result keeps the zero-overhead guarantees.
+// The result keeps the layout guarantees.
 static_assert(sizeof(fxstr::concat(abc, de)) == 6);
 static_assert(std::is_trivially_copyable_v<decltype(fxstr::concat(abc, de))>);
 

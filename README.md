@@ -492,6 +492,9 @@ xmake run example_02_http_request
 xmake test
 ```
 
+The test and example targets are opt-in, so a bare `xmake` builds only the header-only
+library.
+
 ## Tests
 
 The test suite uses GoogleTest and fmt, which xmake installs automatically:

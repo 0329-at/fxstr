@@ -1,8 +1,9 @@
-// Differential tests: the searching helpers must agree with std::string_view on every
-// input, including empty strings, empty needles and positions past the end.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 0329-at
 //
-// The texts are generated from a fixed seed, so a failure is reproducible: the sample
-// number and the texts involved are part of the assertion message.
+/// @file search_differential_test.cpp
+/// @brief The searching helpers agree with std::string_view on empty strings, empty needles,
+///        positions past the end and random input from a fixed seed, so failures reproduce.
 #include <fixed_string.hpp>
 
 #include <gtest/gtest.h>
@@ -56,8 +57,6 @@ void check_against_string_view(const std::string& text, int sample) {
                 << "sample " << sample << " ends_with('" << needle << "') on '" << text << "'";
             EXPECT_EQ(actual.contains(needle), expected.find(needle) != std::string_view::npos)
                 << "sample " << sample << " contains('" << needle << "') on '" << text << "'";
-            // compare only has to return a negative value, zero or a positive value; the
-            // magnitude is unspecified, so compare the signs and not the exact numbers.
             EXPECT_EQ(sign_of(actual.compare(needle)), sign_of(expected.compare(needle)))
                 << "sample " << sample << " compare('" << needle << "') on '" << text << "'";
         }

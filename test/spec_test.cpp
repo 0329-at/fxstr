@@ -1,6 +1,10 @@
-// Checks that the class exposes exactly what P3094R6 specifies: the member types, the
-// static capacity members, the constructors, and the operations with their signatures.
-// Most checks are static_asserts so that a deviation breaks the build, not a test run.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 0329-at
+//
+/// @file spec_test.cpp
+/// @brief The class exposes exactly what P3094R6 specifies: member types, capacity members,
+///        constructors and signatures. Most checks are static_asserts, so a deviation breaks
+///        the build rather than a test run.
 
 #include <fixed_string.hpp>
 #include <gtest/gtest.h>
@@ -16,7 +20,7 @@ namespace {
 using text = fxstr::fixed_string<5>;
 using wide = fxstr::fixed_wstring<2>;
 
-// 10.4.3.3.1 [fixed.string.general]: member types.
+// Member types, as in the P3094R6 synopsis of basic_fixed_string (10.4.3.3).
 static_assert(std::is_same_v<text::value_type, char>);
 static_assert(std::is_same_v<text::pointer, char*>);
 static_assert(std::is_same_v<text::const_pointer, const char*>);

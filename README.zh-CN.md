@@ -229,7 +229,7 @@ void f(fxstr::fixed_string<3> runtime_value)
 
 运行期可用的写法：用迭代器对构造、先有 `constexpr` 常量再拷贝、通过 `view()` 比较。
 
-### 单遍构造与 `concat`（1.1.0 新增）
+### 单遍构造与 `concat`
 
 链式的 `operator+` 每一步都会把已有的全部字符拷进新值，总拷贝量随链长平方增长。`concat` 一次遍历把各部分直接拼进结果，总拷贝量随总字符数线性增长。
 
@@ -285,10 +285,10 @@ static_assert(fxstr::concat(verb, " /index", '?') == "GET /index?");
 
 ### 构造
 
-逐字符包、`consteval` 字面量、迭代器对；长度可由字面量推导（`alias template` 的 CTAD）。
+逐个字符、`consteval` 字面量、迭代器对；长度可由字面量推导（`alias template` 的 CTAD）。
 
 ```cpp
-constexpr explicit basic_fixed_string(Chars... chars) noexcept;     // 逐字符包，正好 N 个
+constexpr explicit basic_fixed_string(Chars... chars) noexcept;     // 逐个字符，正好 N 个
 consteval basic_fixed_string(const CharT (&text)[N + 1]) noexcept;  // 字面量，仅常量表达式
 constexpr basic_fixed_string(It first, S last);                     // 迭代器对，长度须恰好为 N
 ```
@@ -531,6 +531,8 @@ xmake run example_02_http_request
 xmake test
 ```
 
+测试与示例目标是 opt-in 的，直接运行 `xmake` 只构建库本身。
+
 运行单个测试套件：
 
 ```bash
@@ -545,7 +547,7 @@ xmake run fxstr_test --gtest_filter='Search.*'
 | `test/search_differential_test.cpp` | 用随机输入把查找函数与 `std::string_view` 逐项对比 |
 | `test/interop_test.cpp` | 拼接、比较、`swap`、哈希、格式化 |
 | `test/spec_test.cpp` | P3094R6 要求的成员类型、容量成员与函数签名 |
-| `test/concat_test.cpp` | `concat` 与 `operator+` 链的一致性（1.1.0 新增） |
+| `test/concat_test.cpp` | `concat` 与 `operator+` 链的一致性 |
 
 `test/negative/` 是一个独立的 CMake 脚本：其中每个片段都是必须编译失败的误用，只要有一个片段被接受，配置阶段就会失败。用 `cmake -S test/negative -B negative` 运行。
 

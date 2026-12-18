@@ -3,13 +3,10 @@
 //
 // fixed_string.hpp -- a zero-dependency, header-only fixed-capacity string for C++20.
 //
-// The interface follows the P3094R6 proposal. The extensions are substr<Pos, Count>(),
-// fxstr::concat() and the searching helpers (starts_with, ends_with, contains, find, rfind,
-// compare).
-// The std::formatter specialization is guarded by a feature-test macro, so the header also
-// builds with C++20 standard libraries that do not ship <format> yet.
-// Literal construction, comparison and concatenation are consteval, exactly as the
-// proposal specifies.
+// The interface follows P3094R6, with three extensions: substr<Pos, Count>(), fxstr::concat()
+// and the string_view searching helpers. Literal construction, comparison and concatenation
+// are consteval, as the proposal specifies. std::formatter is declared only when <format> is
+// available.
 #pragma once
 
 #include <algorithm>
@@ -24,8 +21,7 @@
 #include <string_view>
 #include <type_traits>
 
-// <format> is optional: with a C++20 toolchain that does not ship it yet, the header
-// still provides everything else; only the std::formatter specialization is dropped.
+// <format> is optional: without it, only the std::formatter specialization is dropped.
 #if defined(__has_include)
 #if __has_include(<format>)
 #include <format>
@@ -36,11 +32,10 @@
 #define FXSTR_HAS_FORMAT 1
 #endif
 
-// Contract checks are configurable per build:
-//   * define FXSTR_NO_CHECKS to compile them out entirely -- a violated precondition is
-//     then undefined behaviour, as in the proposal; use it for release or embedded builds
-//     where the branches are not acceptable;
-//   * define FXSTR_ASSERT(condition) to replace the debug assertion handler.
+// Contract checks are configurable per translation unit:
+//   * define FXSTR_NO_CHECKS to compile them out; a violated precondition is then undefined
+//     behaviour;
+//   * define FXSTR_ASSERT(condition) to replace the default assert() handler.
 #ifndef FXSTR_ASSERT
 #define FXSTR_ASSERT(condition) assert(condition)
 #endif
@@ -54,14 +49,13 @@ class basic_fixed_string;
 
 namespace detail {
 
-// Runtime-only fallback for a violated contract. Calling a non-constexpr function is
-// what turns the violation into a compile-time diagnostic; the caller never reaches it
-// at runtime, where the assertion below terminates instead.
+// Runtime-only target for expects() during constant evaluation: calling a non-constexpr
+// function is what turns the violation into a compile-time error. Runtime violations never
+// reach it; expects() asserts and aborts instead.
 [[noreturn]] inline void contract_violation() noexcept { std::abort(); }
 
-// Contract check: a violation is a compile error during constant evaluation and
-// immediate termination at runtime (in debug builds it trips the assertion first).
-// With FXSTR_NO_CHECKS the whole check disappears.
+// A failed check is a compile error during constant evaluation and terminates the process at
+// runtime (the assertion fires first in debug builds). FXSTR_NO_CHECKS removes the check.
 constexpr void expects([[maybe_unused]] bool condition) {
 #if defined(FXSTR_NO_CHECKS)
     return;
@@ -75,9 +69,8 @@ constexpr void expects([[maybe_unused]] bool condition) {
 #endif
 }
 
-// Runtime-only failure path for at(). It lives outside the constexpr function on
-// purpose: a throw inside a constexpr function makes GCC 11 + PIE emit a text
-// relocation against the exception's typeinfo, which the linker rejects.
+// Failure path for at(), kept out of the constexpr function: a throw inside a constexpr
+// function can leave a text relocation against the exception's typeinfo under PIE.
 #if defined(__cpp_exceptions) || defined(_CPPUNWIND)
 [[noreturn]] inline void throw_out_of_range() { throw std::out_of_range("basic_fixed_string::at"); }
 #endif
@@ -94,13 +87,9 @@ struct concat_tag {};
 
 // Builds a basic_fixed_string through the private single-pass constructors.
 //
-// Every specialization befriends this struct, so operator+, substr() and
-// fxstr::concat can reach those constructors without relying on friendship between
-// specializations: a friend function of one specialization is not a friend of
-// another, and MSVC enforces that (error C2248) where GCC and Clang do not.
-//
-// The members are declared here and defined after the class, which needs to be
-// complete for the constructor call.
+// Every specialization befriends this struct: a friend function of one specialization is not
+// a friend of another (MSVC rejects it; GCC and Clang accept it). The members are declared
+// here and defined after the class, which must be complete for the constructor call.
 struct fixed_string_access {
     template <typename CharT, std::size_t N, typename... Parts>
     static constexpr basic_fixed_string<CharT, N> make(const Parts&... parts) noexcept;
@@ -110,17 +99,16 @@ struct fixed_string_access {
                                                             std::size_t count) noexcept;
 };
 
-// Describes one operand of the single-pass construction: its character type, its
-// length and where its characters are. Only the three supported operand kinds are
-// specialized (after the class); anything else is rejected by concat_part_like.
+// Describes one operand of the single-pass construction: its character type, its length and
+// where its characters are. Specialized after the class for fixed_string, character arrays
+// and single characters; concat_part_like rejects everything else.
 template <typename T>
 struct concat_part;
 
 template <typename T>
 concept concat_part_like = requires { typename concat_part<T>::char_type; };
 
-// The character types fxstr supports: char, wchar_t, char8_t (when the compiler provides
-// it), char16_t and char32_t. Listed once so every constraint agrees on the set.
+// The supported character types, listed once so every constraint agrees on the set.
 template <typename CharT>
 concept supported_char = std::same_as<CharT, char> || std::same_as<CharT, wchar_t>
 #if defined(__cpp_char8_t)
@@ -133,9 +121,8 @@ concept supported_char = std::same_as<CharT, char> || std::same_as<CharT, wchar_
 /**
  * @brief Fixed-capacity string with the size encoded in the type.
  *
- * Satisfies the P3094R6 requirements for std::basic_fixed_string: it is a structural
- * type (usable as a non-type template parameter), immutable, contiguous, and always
- * followed by a value-initialized '\0' after [data(), data() + size()).
+ * The P3094R6 basic_fixed_string: a structural type (usable as a non-type template
+ * parameter), immutable and contiguous, followed by a value-initialized '\0' at data()[N].
  *
  * @tparam CharT character type
  * @tparam N     number of characters, excluding the trailing '\0'
@@ -166,13 +153,13 @@ public:
     using difference_type = std::ptrdiff_t;
 
     // ---------- Construction and assignment ----------
-    // One character per argument: basic_fixed_string<'a', 'b', 'c'>.
+    // One character per argument: basic_fixed_string{'a', 'b', 'c'}.
     template <std::same_as<CharT>... Chars>
         requires(sizeof...(Chars) == N) && (... && !std::is_pointer_v<Chars>)
     constexpr explicit basic_fixed_string(Chars... chars) noexcept : data_{chars..., CharT{}} {}
 
     // From a character array whose extent is exactly N + 1 (the last element is '\0').
-    // consteval, as required by P3094R6: a literal is always known at compile time.
+    // consteval as required by P3094R6: a literal is always known at compile time.
     consteval basic_fixed_string(const CharT (&txt)[N + 1]) noexcept {
         detail::expects(txt[N] == CharT{});
         for (std::size_t i = 0; i < N; ++i) {
@@ -211,8 +198,8 @@ public:
     [[nodiscard]] constexpr const_reverse_iterator crend() const noexcept { return rend(); }
 
     // ---------- Capacity ----------
-    // integral_constant works both as a value (fixed_string<5>::size) and as a call
-    // (str.size()), matching the P3094 interface.
+    // integral_constant members work both as values (fixed_string<5>::size) and as calls
+    // (str.size()), as the proposal specifies.
     static constexpr std::integral_constant<size_type, N> size{};
     static constexpr std::integral_constant<size_type, N> length{};
     static constexpr std::integral_constant<size_type, N> max_size{};
@@ -270,9 +257,8 @@ public:
     }
 
     // ---------- Searching ----------
-    // These are extensions over P3094R6. Every one of them is a thin wrapper around the
-    // equivalent std::basic_string_view operation, so they are constexpr and npos has the
-    // same value as std::basic_string_view::npos.
+    // Extensions over P3094R6: each helper forwards to the equivalent basic_string_view
+    // operation, so it is constexpr and npos equals basic_string_view::npos.
     static constexpr size_type npos = static_cast<size_type>(-1);
 
     [[nodiscard]] constexpr bool starts_with(std::basic_string_view<CharT> prefix) const noexcept {
@@ -334,7 +320,7 @@ public:
         return detail::fixed_string_access::make<CharT, 1 + N>(lhs, rhs);
     }
 
-    // fixed_string + literal: the literal's extent determines the result size.
+    // fixed_string + literal
     template <std::size_t N2>
     [[nodiscard]]
     consteval friend basic_fixed_string<CharT, N + N2 - 1>
@@ -380,8 +366,8 @@ public:
     // ---------- Stream output ----------
     friend std::basic_ostream<CharT>& operator<<(std::basic_ostream<CharT>& os,
                                                  const basic_fixed_string& str) {
-        // The standard library defines character streams only for char and wchar_t; the
-        // assertion keeps the diagnostic to one line instead of a list of overloads.
+        // Only char and wchar_t have standard character streams; the assertion turns a
+        // misuse into one readable line instead of a list of overloads.
         static_assert(std::same_as<CharT, char> || std::same_as<CharT, wchar_t>,
                       "fxstr: no standard character stream exists for this character type; "
                       "convert the string to std::string or std::wstring first");
@@ -397,9 +383,9 @@ public:
 #endif
     friend std::basic_ostream<char>& operator<<(std::basic_ostream<char>& os,
                                                 const basic_fixed_string&) {
-        // There is no basic_ostream<char8_t>, <char16_t> or <char32_t>, so the overload
-        // above can never match a wide string written to std::cout. Matching std::ostream
-        // here replaces the list of candidate operators with a single diagnostic.
+        // There is no basic_ostream for char8_t, char16_t or char32_t, so the template above
+        // cannot match these types. Matching std::ostream here replaces the overload dump
+        // with one message.
         static_assert(
             detail::dependent_false<C>,
             "fxstr: there is no standard character stream for char8_t, char16_t or "
@@ -463,8 +449,8 @@ struct concat_part<CharT[M]> {
     static constexpr const CharT* data(const CharT (&part)[M]) noexcept { return part; }
 };
 
-// A single character. The constraint keeps the specialization more specialized than the
-// primary template and limits it to the character types fxstr supports.
+// A single character. The constraint keeps this specialization more specialized than the
+// primary template and limits it to the supported character types.
 template <typename CharT>
     requires supported_char<CharT>
 struct concat_part<CharT> {
@@ -481,9 +467,9 @@ struct first_part_char<First, Rest...> {
     using type = typename concat_part<First>::char_type;
 };
 
-// Every part must be one of the three operand kinds, use a supported character type and
-// share that one character type. Only fxstr::concat uses this concept; operator+ and
-// substr() keep their own signatures, so existing non-character instantiations still build.
+// Every part must be a supported operand kind, use a supported character type and share that
+// character type. Only fxstr::concat uses this concept; operator+ and substr() keep their own
+// signatures.
 template <typename... Parts>
 concept concat_parts_ok = (sizeof...(Parts) > 0) && (concat_part_like<Parts> && ...) &&
                           (supported_char<typename concat_part<Parts>::char_type> && ...) &&
@@ -564,7 +550,7 @@ using fixed_u32string = basic_fixed_string<char32_t, N>;
 template <std::size_t N>
 using fixed_wstring = basic_fixed_string<wchar_t, N>;
 
-// ---------- Zero-overhead guarantees, proven at compile time ----------
+// ---------- Layout guarantees ----------
 static_assert(std::is_standard_layout_v<fixed_string<12>>);
 static_assert(std::is_trivially_copyable_v<fixed_string<12>>,
               "fixed_string should be trivially copyable: memcpy and by-value returns are free");

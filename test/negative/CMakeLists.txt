@@ -1,7 +1,6 @@
+# SPDX-License-Identifier: MIT
 # Negative compile tests: every snippet below is a misuse that the library must reject.
-# The configure step fails if one of the snippets compiles, so CI proves that the
-# diagnostics (literal length, substring bounds, character type, char8_t streams and
-# concat part types) are still enforced.
+# The configure step fails when one of them compiles, which keeps the diagnostics enforced.
 cmake_minimum_required(VERSION 3.20)
 project(fxstr_negative_tests LANGUAGES CXX)
 

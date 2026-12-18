@@ -3,7 +3,7 @@
 //
 /// @file 03_runtime_dispatch.cpp
 /// @brief Routes a runtime line protocol. Commands are exactly four bytes, so
-///        fxstr::fixed_string<4> works as an allocation-free lookup key.
+///        fxstr::fixed_string<4> works as the lookup key without allocating.
 
 #include <fixed_string.hpp>
 

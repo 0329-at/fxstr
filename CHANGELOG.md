@@ -9,10 +9,10 @@ All notable changes to fxstr are documented here. The format follows
 ### Added
 
 - `fxstr::concat(...)`, a variadic concatenation that builds the result in a single pass.
-  It accepts `fixed_string` operands, string literals and single characters; when any
-  argument is a string literal the call is `consteval`, like the literal overloads of
-  `operator+`. Chaining `operator+` copies the whole prefix at every step, so
-  `concat(a, b, c)` is the linear alternative.
+  It accepts `fixed_string` operands, character arrays (string literals or array variables)
+  and single characters; when any argument is a character array the call is `consteval`,
+  like the literal overloads of `operator+`. Chaining `operator+` copies the whole prefix at
+  every step, so `concat(a, b, c)` is the linear alternative.
 
 ### Changed
 
@@ -26,8 +26,8 @@ All notable changes to fxstr are documented here. The format follows
 - The `cxxstd` option is gone: the library, tests and examples are built as C++20. The
   CI workflow keeps the four-platform build matrix, the no-exceptions pair, the negative
   compile tests and the sanitizers.
-- The header was run through the formatter and its top comment now lists `fxstr::concat`
-  among the extensions.
+- Comments in the header, tests and examples were trimmed and corrected, and the three
+  test files that lacked the SPDX header now carry it like the rest.
 
 ### Removed
 

@@ -10,17 +10,15 @@ add_rules("plugin.compile_commands.autoupdate")
 set_warnings("all", "everything")
 set_languages("c++20")
 
--- Development dependencies of the opt-in test and example targets: GoogleTest for the
--- suite and fmt for the examples' output (so they build without <format>). Both come from
--- xmake-repo (or from a local xrepo install directory such as F:\xrepo_install listed in
--- pkg_searchdirs), so no download configuration is needed. They are optional because the
--- header-only library itself is zero-dependency and configures without them.
+-- Optional development dependencies of the test and example targets: GoogleTest for the
+-- suite and fmt for the example output (so the examples build without <format>). Both come
+-- from xmake-repo, or from a local directory listed in pkg_searchdirs.
 add_requires("gtest 1.17.0", {optional = true})
 add_requires("fmt 12.2.1", {optional = true})
 
--- The library requires C++20 plus alias-template CTAD (P1814R0), which is what lets
--- `fxstr::fixed_string name = "abc";` deduce the length. The probe below fails the
--- configure step with a readable message when either is missing.
+-- The library requires C++20 and alias-template CTAD (P1814R0), which is what lets
+-- `fxstr::fixed_string name = "abc";` deduce the length. The probe fails the configure step
+-- with a readable message when either is missing.
 local cxx20_probe = [[
 #include <concepts>
 #include <cstddef>

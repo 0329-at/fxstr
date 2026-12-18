@@ -22,8 +22,8 @@ constexpr fixed_string literal = "abc";
 static_assert(literal.size == 3);
 static_assert(literal.view() == "abc");
 
-// Per-character form. MSVC 19.27 accepts alias-template CTAD from a literal but not when
-// the characters are passed one by one, so the length is explicit there.
+// Per-character form: MSVC 19.27 deduces the length from a literal but not when the
+// characters are passed one by one, so the length is explicit there.
 #if defined(_MSC_VER)
 constexpr fixed_string<3> packed{'a', 'b', 'c'};
 #else
