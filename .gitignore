@@ -2,6 +2,11 @@
 .xmake/
 build/
 
+# CMake build trees and local package-test scratch directories
+build-*/
+install/
+consumer/
+
 # macOS cache
 .DS_Store
 

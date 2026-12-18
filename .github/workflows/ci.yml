@@ -96,6 +96,50 @@ jobs:
       - name: Configure (every snippet must be rejected)
         run: cmake -S test/negative -B negative
 
+  # The CMake build: CTest (GoogleTest and the negative compile tests), the examples, the
+  # installed package found with find_package(fxstr CONFIG), and the pkg-config file.
+  cmake:
+    name: cmake
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pkg-config
+        run: sudo apt-get update && sudo apt-get install -y pkg-config
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_INSTALL_PREFIX="$PWD/install"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Run examples
+        run: |
+          ./build/example_01_unit_symbols
+          ./build/example_02_http_request
+          ./build/example_03_runtime_dispatch
+
+      - name: Install the package, then build and run the consumer
+        run: |
+          cmake --install build
+          cmake -S ci/cmake-consumer -B consumer -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build consumer
+          test "$(./consumer/consumer)" = "hello, fxstr"
+
+      - name: Build the consumer with the pkg-config flags
+        run: |
+          export PKG_CONFIG_PATH="$PWD/install/lib/pkgconfig"
+          expected="$(sed -n 's/^[[:space:]]*set_version("\(.*\)")$/\1/p' xmake.lua)"
+          test "$(pkg-config --modversion fxstr)" = "$expected"
+          c++ -std=c++20 -Wall -Wextra -Werror $(pkg-config --cflags fxstr) ci/cmake-consumer/main.cpp -o consumer-pkgconfig
+          test "$(./consumer-pkgconfig)" = "hello, fxstr"
+
   # AddressSanitizer + UndefinedBehaviorSanitizer over the whole test suite.
   sanitizers:
     name: sanitizers
