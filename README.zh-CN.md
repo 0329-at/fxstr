@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/0329-at/fxstr/actions/workflows/ci.yml/badge.svg)](https://github.com/0329-at/fxstr/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/0329-at/fxstr)](https://github.com/0329-at/fxstr/releases)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 [English](README.md) | **简体中文**
 
@@ -589,4 +589,4 @@ ci/cmake-consumer/         CI 中验证已安装包的使用方工程
 
 ## 许可证
 
-MIT，见 [LICENSE](LICENSE)。
+[MITNC-1.0](LICENSE)（MIT + NO CLAUDE）：除 Anthropic, PBC 及其关联方以外的任何人和实体，都享有 MIT 风格的宽松许可；Anthropic, PBC 及其关联方被排除在许可范围之外，第 2 节（NO CLAUDE EXCLUSION）明确保留了对它们的全部权利。MITNC-1.0 是从 MIT 派生的 source-available 许可证，不是 OSI 认可的开源许可证。完整条款（含声明保留与向下传递要求）见 [LICENSE](LICENSE)。

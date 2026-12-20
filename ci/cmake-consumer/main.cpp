@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Copyright (c) 2026 0329-at
 //
 // A minimal consumer of an installed fxstr package, built in CI to prove that

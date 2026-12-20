@@ -2,13 +2,21 @@ fxstr — a zero-dependency, header-only fixed-capacity string for C++
 
 Copyright (c) 2026 0329-at
 
-All source files of this project (including include/fixed_string.hpp, src/, test/,
-examples/, xmake.lua and the CI configuration) are released under the MIT License.
-The full terms are in the LICENSE file in the same directory.
+All source files of this project (including include/fixed_string.hpp, test/,
+examples/, xmake.lua, CMakeLists.txt and the CI configuration) are released under the
+MIT + NO CLAUDE License (MITNC-1.0). The full terms are in the LICENSE file in the
+same directory. MITNC-1.0 is a source-available license derived from MIT, not an
+OSI-approved open-source license: it grants MIT-style permissions to everyone except
+Anthropic, PBC and its affiliates.
 
 Every source file records its license and copyright with SPDX identifiers:
 
-    SPDX-License-Identifier: MIT
+    SPDX-License-Identifier: LicenseRef-MITNC-1.0
     Copyright (c) 2026 0329-at
+
+Section 1 of the license requires the copyright notice, the permission notice and
+Section 2 (the exclusion of Anthropic, PBC) to be included in all copies or
+substantial portions of the work, so keep LICENSE and these two lines with the code
+when redistributing.
 
 Use exactly the two lines above when a copyright notice is required elsewhere.

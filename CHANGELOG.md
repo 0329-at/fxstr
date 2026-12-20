@@ -4,6 +4,18 @@ All notable changes to fxstr are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Relicensed from MIT to the MIT + NO CLAUDE License (MITNC-1.0). `LICENSE` now holds
+  the MITNC-1.0 text with the project's copyright line, and the SPDX identifier in
+  every source file is `LicenseRef-MITNC-1.0`. MITNC-1.0 grants MIT-style permissions
+  to everyone except Anthropic, PBC and its affiliates; it is a source-available
+  license derived from MIT, not an OSI-approved open-source license. Releases up to and
+  including v1.1.0 were published under the MIT License and remain available under
+  those terms.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

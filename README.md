@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/0329-at/fxstr/actions/workflows/ci.yml/badge.svg)](https://github.com/0329-at/fxstr/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/0329-at/fxstr)](https://github.com/0329-at/fxstr/releases)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -590,4 +590,8 @@ ci/cmake-consumer/         installed-package consumer built by CI
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+[MITNC-1.0](LICENSE) (MIT + NO CLAUDE): MIT-style permissive terms for everyone except
+Anthropic, PBC and its affiliates, who are excluded from any license or rights under
+Section 2 of the license. MITNC-1.0 is a source-available license derived from MIT, not
+an OSI-approved open-source license. The full terms, including the notice and
+flow-down conditions, are in [LICENSE](LICENSE).

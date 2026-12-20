@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 // Copyright (c) 2026 0329-at
 //
 // fixed_string.hpp -- a zero-dependency, header-only fixed-capacity string for C++20.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 # Negative compile tests: every snippet below is a misuse that the library must reject.
 # The configure step fails when one of them compiles, which keeps the diagnostics enforced.
 cmake_minimum_required(VERSION 3.20)
