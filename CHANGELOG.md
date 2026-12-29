@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
 <!-- Copyright (c) 2026 0329-at -->
 # Changelog
 
@@ -10,13 +10,15 @@ All notable changes to fxstr are documented here. The format follows
 
 ### Changed
 
-- Relicensed from MIT to the MIT + NO CLAUDE License (MITNC-1.0). `LICENSE` now holds
-  the MITNC-1.0 text with the project's copyright line, and the SPDX identifier in
-  every source file is `LicenseRef-MITNC-1.0`. MITNC-1.0 grants MIT-style permissions
-  to everyone except Anthropic, PBC and its affiliates; it is a source-available
-  license derived from MIT, not an OSI-approved open-source license. Releases up to and
-  including v1.1.0 were published under the MIT License and remain available under
-  those terms.
+- Relicensed from MIT to the MIT + No Capture License (MITNC-1.1). `LICENSE` now holds
+  the MITNC-1.1 text with the project's copyright line, and the SPDX identifier in
+  every source file is `LicenseRef-MITNC-1.1`. MITNC-1.1 grants MIT-style permissions
+  to everyone except "Excluded Parties": entities whose Controlled Group trains a
+  general-purpose or foundation model on publicly available third-party works and then
+  restricts lawful research on that model or gates a frontier model to an exclusive
+  group. It is a source-available license derived from MIT, not an OSI-approved
+  open-source license. Releases up to and including v1.1.0 were published under the MIT
+  License and remain available under those terms.
 
 ## [1.1.0] - 2026-12-18
 

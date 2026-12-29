@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
 # Copyright (c) 2026 0329-at
 # fxstr: a zero-dependency, header-only fixed-capacity string for C++20.
 cmake_minimum_required(VERSION 3.20)

@@ -1,22 +1,27 @@
-fxstr — a zero-dependency, header-only fixed-capacity string for C++
+fxstr — a zero-dependency, header-only fixed-capacity string for C++20
 
 Copyright (c) 2026 0329-at
 
 All source files of this project (including include/fixed_string.hpp, test/,
 examples/, xmake.lua, CMakeLists.txt and the CI configuration) are released under the
-MIT + NO CLAUDE License (MITNC-1.0). The full terms are in the LICENSE file in the
-same directory. MITNC-1.0 is a source-available license derived from MIT, not an
+MIT + No Capture License (MITNC-1.1). The full terms are in the LICENSE file in the
+same directory. MITNC-1.1 is a source-available license derived from MIT, not an
 OSI-approved open-source license: it grants MIT-style permissions to everyone except
-Anthropic, PBC and its affiliates.
+"Excluded Parties" — entities whose Controlled Group trains, post-trains or commissions
+a general-purpose or foundation model on publicly available third-party works and then
+either restricts lawful research on that model while keeping an internal or privileged
+model unrestricted (Section 2(a)(i)), or offers a frontier model only to an exclusive
+group while withholding substantially equivalent capabilities from the public (Section
+2(a)(ii)).
 
 Every source file records its license and copyright with SPDX identifiers:
 
-    SPDX-License-Identifier: LicenseRef-MITNC-1.0
+    SPDX-License-Identifier: LicenseRef-MITNC-1.1
     Copyright (c) 2026 0329-at
 
-Section 1 of the license requires the copyright notice, the permission notice and
-Section 2 (the exclusion of Anthropic, PBC) to be included in all copies or
-substantial portions of the work, so keep LICENSE and these two lines with the code
-when redistributing.
+Section 1 of the license requires the copyright notice, this entire license (including
+Sections 1 and 2), the SPDX identifier and any attribution or rights-management
+identifier the author links to it to be kept in every copy or substantial portion of
+the work, so keep LICENSE and these two lines with the code when redistributing.
 
 Use exactly the two lines above when a copyright notice is required elsewhere.

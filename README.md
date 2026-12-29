@@ -1,10 +1,10 @@
-<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
 <!-- Copyright (c) 2026 0329-at -->
 # fxstr
 
 [![CI](https://github.com/0329-at/fxstr/actions/workflows/ci.yml/badge.svg)](https://github.com/0329-at/fxstr/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/0329-at/fxstr)](https://github.com/0329-at/fxstr/releases)
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -592,8 +592,13 @@ ci/cmake-consumer/         installed-package consumer built by CI
 
 ## License
 
-[MITNC-1.0](LICENSE) (MIT + NO CLAUDE): MIT-style permissive terms for everyone except
-Anthropic, PBC and its affiliates, who are excluded from any license or rights under
-Section 2 of the license. MITNC-1.0 is a source-available license derived from MIT, not
-an OSI-approved open-source license. The full terms, including the notice and
+[MITNC-1.1](LICENSE) (MIT + No Capture): MIT-style permissive terms for everyone except
+an "Excluded Party" — an entity whose Controlled Group trains, post-trains or
+commissions a general-purpose or foundation model on publicly available third-party
+works and then either restricts lawful research on that model while keeping an
+internal or privileged model unrestricted (Section 2(a)(i)), or offers a frontier
+model only to an exclusive group while withholding substantially equivalent
+capabilities from the public (Section 2(a)(ii)). Rights lost that way come back under
+the exit ramp in Section 2(e). MITNC-1.1 is a source-available license derived from
+MIT, not an OSI-approved open-source license. The full terms, including the notice and
 flow-down conditions, are in [LICENSE](LICENSE).

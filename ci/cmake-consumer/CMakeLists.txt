@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
 # Copyright (c) 2026 0329-at
 cmake_minimum_required(VERSION 3.20)
 project(fxstr_consumer LANGUAGES CXX)

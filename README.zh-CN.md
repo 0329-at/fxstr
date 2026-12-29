@@ -1,10 +1,10 @@
-<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
 <!-- Copyright (c) 2026 0329-at -->
 # fxstr
 
 [![CI](https://github.com/0329-at/fxstr/actions/workflows/ci.yml/badge.svg)](https://github.com/0329-at/fxstr/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/0329-at/fxstr)](https://github.com/0329-at/fxstr/releases)
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 
 [English](README.md) | **简体中文**
 
@@ -591,4 +591,4 @@ ci/cmake-consumer/         CI 中验证已安装包的使用方工程
 
 ## 许可证
 
-[MITNC-1.0](LICENSE)（MIT + NO CLAUDE）：除 Anthropic, PBC 及其关联方以外的任何人和实体，都享有 MIT 风格的宽松许可；Anthropic, PBC 及其关联方被排除在许可范围之外，第 2 节（NO CLAUDE EXCLUSION）明确保留了对它们的全部权利。MITNC-1.0 是从 MIT 派生的 source-available 许可证，不是 OSI 认可的开源许可证。完整条款（含声明保留与向下传递要求）见 [LICENSE](LICENSE)。
+[MITNC-1.1](LICENSE)（MIT + No Capture）：除「被排除方」以外的任何人和实体，都享有 MIT 风格的宽松许可。「被排除方」指其受控集团用公开可得的第三方作品训练、后训练或委托训练通用或基础模型，随后又对该模型限制合法研究、却让自己的内部或特权模型不受同样限制（第 2(a)(i) 节），或只把前沿模型提供给排他性群体、却不让公众以实际可得且非歧视的公开条款获得同等能力（第 2(a)(ii) 节）的实体。由此失去的权利按第 2(e) 节的退出条款恢复。MITNC-1.1 是从 MIT 派生的 source-available 许可证，不是 OSI 认可的开源许可证。完整条款（含声明保留与向下传递要求）见 [LICENSE](LICENSE)。
