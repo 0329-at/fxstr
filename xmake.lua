@@ -6,6 +6,24 @@ set_version("1.1.0")
 
 add_rules("mode.debug", "mode.release")
 
+-- Machine-specific toolchain settings (SDK path, toolchain, platform) do not belong in a
+-- tracked file, and forcing them here would break CI on other platforms. They are read from
+-- the environment instead, so a developer can point xmake at a local SDK without touching
+-- this file:  FXSTR_XMAKE_SDK, FXSTR_XMAKE_TOOLCHAIN, FXSTR_XMAKE_PLAT.
+-- With none of them set, xmake detects the toolchain as usual (and CI passes --toolchain).
+local local_sdk = os.getenv("FXSTR_XMAKE_SDK")
+if local_sdk then
+    set_config("sdk", local_sdk)
+end
+local local_toolchain = os.getenv("FXSTR_XMAKE_TOOLCHAIN")
+if local_toolchain then
+    set_toolchains(local_toolchain)
+end
+local local_plat = os.getenv("FXSTR_XMAKE_PLAT")
+if local_plat then
+    set_plat(local_plat)
+end
+
 -- Keep compile_commands.json up to date for clangd/clice.
 add_rules("plugin.compile_commands.autoupdate")
 
