@@ -1,46 +1,15 @@
-BasedOnStyle: LLVM
+BasedOnStyle: Google
 
-Language: Cpp
-Standard: Latest
-
-# ---------- Indentation and width ----------
-IndentWidth: 4
-AccessModifierOffset: -4  # public/private shifted 4 columns left of the class body
-ContinuationIndentWidth: 4
+# 列宽限制（Google 默认 80，许多团队会放宽到 100 或 120）
 ColumnLimit: 100
 
-# ---------- Pointer and reference alignment ----------
-PointerAlignment: Left   # int* p: the * sticks to the type
-ReferenceAlignment: Left # const T& r: the & sticks to the type
+# 指针/引用对齐方式（Google 允许两者，但推荐保持一致）
+DerivePointerAlignment: false
+PointerAlignment: Left
 
-# ---------- Braces ----------
-# Attach = K&R style: opening braces of functions and namespaces stay on the same line
-BreakBeforeBraces: Attach
+# 短函数是否允许放在单行（Google 默认 inline，可按需关闭）
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: false
 
-# ---------- Short statements and blank lines ----------
-AllowShortFunctionsOnASingleLine: All
-AllowShortLambdasOnASingleLine: All
-AllowShortIfStatementsOnASingleLine: Never # single-line if is hard to breakpoint; disabled
-AllowShortLoopsOnASingleLine: false
-InsertBraces: false
-
-# ---------- Include sorting ----------
-# Sort automatically but keep intentional groups: adding a header does not shuffle everything
-SortIncludes: CaseSensitive
+# 包含块（#include 分组）的排序行为
 IncludeBlocks: Preserve
-
-# ---------- Modern C++ ----------
-# Long template parameter lists and requires clauses wrap for readability
-AlwaysBreakTemplateDeclarations: Yes
-IndentRequiresClause: true
-RequiresClausePosition: OwnLine
-
-# ---------- Alignment (conservative) ----------
-# No alignment of consecutive assignments/declarations: one edit does not create noise
-AlignConsecutiveAssignments: false
-AlignConsecutiveDeclarations: false
-AlignConsecutiveMacros: false
-AlignOperands: AlignAfterOperator
-
-# ---------- Other ----------
-SpacesBeforeTrailingComments: 2 # two spaces before a trailing comment
