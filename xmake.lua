@@ -1,3 +1,5 @@
+-- SPDX-License-Identifier: LicenseRef-MITNC-1.0
+-- Copyright (c) 2026 0329-at
 -- fxstr: a zero-dependency, header-only fixed-capacity string for C++20.
 set_project("fxstr")
 set_version("1.1.0")

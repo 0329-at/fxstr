@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+<!-- Copyright (c) 2026 0329-at -->
 # fxstr
 
 [![CI](https://github.com/0329-at/fxstr/actions/workflows/ci.yml/badge.svg)](https://github.com/0329-at/fxstr/actions/workflows/ci.yml)

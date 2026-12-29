@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 -->
+<!-- Copyright (c) 2026 0329-at -->
 # Changelog
 
 All notable changes to fxstr are documented here. The format follows
