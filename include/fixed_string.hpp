@@ -7,8 +7,8 @@
 //
 // The interface follows P3094R6, with three extensions: substr<Pos, Count>(), fxstr::concat()
 // and the string_view searching helpers. Literal construction, comparison and concatenation
-// are consteval, as the proposal specifies. std::formatter is declared only when <format> is
-// available.
+// (including concat with a character array) are consteval, as the proposal specifies.
+// std::formatter is declared only when <format> is available.
 #pragma once
 
 #include <algorithm>
@@ -485,9 +485,9 @@ template <typename... Parts>
 inline constexpr bool concat_has_literal = (std::is_array_v<Parts> || ...);
 
 // A character array must end with the terminator; the consteval overload turns a
-// violation into a compile error.
+// violation into a compile error. Only the consteval concat overload calls this.
 template <typename Part>
-constexpr void check_terminator(const Part& part) {
+consteval void check_terminator(const Part& part) {
     if constexpr (std::is_array_v<Part>) {
         expects(part[std::extent_v<Part> - 1] == typename concat_part<Part>::char_type{});
     }

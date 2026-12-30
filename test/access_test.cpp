@@ -48,7 +48,7 @@ TEST(Access, Subscript) {
 TEST(Access, AtReportsOutOfRange) {
     constexpr fixed_string word = "word";
     EXPECT_EQ(word.at(1), 'o');
-    EXPECT_THROW((void)word.at(4), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(word.at(4)), std::out_of_range);
 }
 #else
 TEST(Access, AtReportsOutOfRange) { GTEST_SKIP() << "built without exception support"; }

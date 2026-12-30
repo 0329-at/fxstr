@@ -9,15 +9,14 @@
 
 #include <string>
 
-int main(int argc, char** argv) {
 #if defined(FXSTR_NO_CHECKS)
-    (void)argc;
-    (void)argv;
+int main() {
     return 77;
-#else
-    const std::string input = argc > 1 ? argv[1] : "abcd";
-    const fxstr::fixed_string<3> text(input.begin(), input.end());
-    (void)text;
-    return 0;
-#endif
 }
+#else
+int main(int argc, char** argv) {
+    const std::string input = argc > 1 ? argv[1] : "abcd";
+    [[maybe_unused]] const fxstr::fixed_string<3> text(input.begin(), input.end());
+    return 0;
+}
+#endif

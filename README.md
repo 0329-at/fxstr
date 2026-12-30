@@ -302,7 +302,7 @@ The length is part of the type, so the literal must have exactly that length. Us
 
 **Why can't a run-time string be compared or concatenated with a literal?**
 
-Constructors, comparisons, and concatenations that take a literal are `consteval`, so they must be evaluated at compile time. Two run-time objects can still be compared or concatenated; alternatively, call `view()` before comparing with a literal.
+Following P3094R6, every constructor, comparison, and concatenation overload that takes a character array (including `concat`) is `consteval`; there is no run-time counterpart for literals. Two run-time objects can still be compared or concatenated; alternatively, call `view()` before comparing with a literal.
 
 ```cpp
 fxstr::fixed_string<3> word = "abc";

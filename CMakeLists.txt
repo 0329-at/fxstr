@@ -76,16 +76,16 @@ if(FXSTR_BUILD_TESTS)
     # Contract violations abort, so run them in a child process instead of inside GoogleTest.
     add_executable(fxstr_contract_test test/contract_abort.cpp)
     target_link_libraries(fxstr_contract_test PRIVATE fxstr::fxstr)
-    foreach(case too_many:abcd too_few:ab)
-        string(REPLACE ":" ";" case_parts "${case}")
-        list(GET case_parts 0 case_name)
-        list(GET case_parts 1 case_input)
-        add_test(NAME fxstr_contract_abort_${case_name}
-            COMMAND ${CMAKE_COMMAND}
-                "-DTEST_EXECUTABLE=$<TARGET_FILE:fxstr_contract_test>"
-                "-DTEST_ARGS=${case_input}"
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/test/expect_abort.cmake")
-    endforeach()
+    add_test(NAME fxstr_contract_abort_too_many
+        COMMAND ${CMAKE_COMMAND}
+            "-DTEST_EXECUTABLE=$<TARGET_FILE:fxstr_contract_test>"
+            "-DTEST_ARGS=abcd"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/test/expect_abort.cmake")
+    add_test(NAME fxstr_contract_abort_too_few
+        COMMAND ${CMAKE_COMMAND}
+            "-DTEST_EXECUTABLE=$<TARGET_FILE:fxstr_contract_test>"
+            "-DTEST_ARGS=ab"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/test/expect_abort.cmake")
 
     # Every snippet in test/negative/ is a misuse the library has to reject; that project
     # only configures when all of them fail to compile.

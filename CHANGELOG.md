@@ -7,6 +7,18 @@ All notable changes to fxstr are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Negative compile tests for reversed literal comparisons, `!=`, relational operators,
+  reversed concatenation, and literal construction/comparison from run-time arrays.
+
+### Changed
+
+- README now states the P3094R6 `consteval` boundary explicitly: every overload taking
+  a character array is immediate, while run-time operations remain `constexpr`.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

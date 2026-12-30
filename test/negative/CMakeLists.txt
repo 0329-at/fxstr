@@ -45,7 +45,6 @@ fxstr_expect_failure(FXSTR_SUBSTR_PAST_END SOURCES [=[
 int main() {
     constexpr fxstr::fixed_string<3> text = "abc";
     constexpr auto part = text.substr<4>();
-    (void)part;
 }
 ]=])
 
@@ -55,7 +54,6 @@ fxstr_expect_failure(FXSTR_SUBSTR_RANGE_PAST_END SOURCES [=[
 int main() {
     constexpr fxstr::fixed_string<5> text = "hello";
     constexpr auto part = text.substr<2, 4>();
-    (void)part;
 }
 ]=])
 
@@ -66,7 +64,6 @@ fxstr_expect_failure(FXSTR_SUBSTR_COUNT_OVERFLOW SOURCES [=[
 int main() {
     constexpr fxstr::fixed_string<5> text = "hello";
     constexpr auto part = text.substr<1, static_cast<std::size_t>(-1)>();
-    (void)part;
 }
 ]=])
 
@@ -76,7 +73,7 @@ fxstr_expect_failure(FXSTR_MIXED_CHARACTER_TYPES SOURCES [=[
 int main() {
     constexpr fxstr::fixed_string<1> narrow = "a";
     constexpr fxstr::fixed_wstring<1> wide = L"b";
-    (void)(narrow == wide);
+    constexpr bool equal = narrow == wide;
 }
 ]=])
 
@@ -105,7 +102,6 @@ fxstr_expect_failure(FXSTR_ITERATOR_VALUE_MISMATCH SOURCES [=[
 int main() {
     const std::vector<int> source{1, 2};
     fxstr::fixed_string<2> text(source.begin(), source.end());
-    (void)text;
 }
 ]=])
 
@@ -114,7 +110,6 @@ fxstr_expect_failure(FXSTR_CONCAT_EMPTY SOURCES [=[
 #include <fixed_string.hpp>
 int main() {
     constexpr auto text = fxstr::concat();
-    (void)text;
 }
 ]=])
 
@@ -125,7 +120,6 @@ int main() {
     constexpr fxstr::fixed_string<1> narrow = "a";
     constexpr fxstr::fixed_wstring<1> wide = L"b";
     constexpr auto text = fxstr::concat(narrow, wide);
-    (void)text;
 }
 ]=])
 
@@ -136,7 +130,6 @@ int main() {
     constexpr fxstr::fixed_string<1> narrow = "a";
     constexpr char bad[2] = {'b', 'c'};
     constexpr auto text = fxstr::concat(narrow, bad);
-    (void)text;
 }
 ]=])
 
@@ -146,7 +139,6 @@ fxstr_expect_failure(FXSTR_CONCAT_NON_CHARACTER_ARRAY SOURCES [=[
 int main() {
     constexpr int values[3] = {1, 2, 0};
     constexpr auto text = fxstr::concat(values);
-    (void)text;
 }
 ]=])
 
@@ -157,7 +149,6 @@ fxstr_expect_failure(FXSTR_CONCAT_UNSIGNED_CHAR_ARRAY SOURCES [=[
 int main() {
     constexpr unsigned char values[2] = {7, 0};
     constexpr auto text = fxstr::concat(values);
-    (void)text;
 }
 ]=])
 
@@ -167,7 +158,6 @@ fxstr_expect_failure(FXSTR_CONCAT_NON_CHARACTER_FIXED_STRING SOURCES [=[
 int main() {
     constexpr fxstr::basic_fixed_string<int, 2> values{1, 2};
     constexpr auto text = fxstr::concat(values);
-    (void)text;
 }
 ]=])
 
@@ -178,7 +168,6 @@ fxstr_expect_failure(FXSTR_LITERAL_UNTERMINATED_ARRAY SOURCES [=[
 int main() {
     constexpr char bad[4] = {'a', 'b', 'c', 'd'};
     constexpr fxstr::fixed_string<3> text(bad);
-    (void)text;
 }
 ]=])
 
@@ -188,7 +177,6 @@ int main() {
     constexpr fxstr::fixed_string<1> left = "a";
     constexpr char bad[2] = {'b', 'c'};
     constexpr auto text = left + bad;
-    (void)text;
 }
 ]=])
 
@@ -198,7 +186,6 @@ int main() {
     constexpr fxstr::fixed_string<1> right = "a";
     constexpr char bad[2] = {'b', 'c'};
     constexpr auto text = bad + right;
-    (void)text;
 }
 ]=])
 
@@ -208,7 +195,6 @@ int main() {
     constexpr fxstr::fixed_string<1> left = "a";
     constexpr char bad[2] = {'b', 'c'};
     constexpr bool same = left == bad;
-    (void)same;
 }
 ]=])
 
@@ -218,7 +204,6 @@ int main() {
     constexpr fxstr::fixed_string<1> left = "a";
     constexpr char bad[2] = {'b', 'c'};
     constexpr auto order = left <=> bad;
-    (void)order;
 }
 ]=])
 
@@ -236,7 +221,6 @@ fxstr_expect_failure(FXSTR_RUNTIME_PLUS_LITERAL SOURCES [=[
 int main() {
     fxstr::fixed_string<3> text = "abc";
     auto joined = text + "d";
-    (void)joined;
 }
 ]=])
 
@@ -245,6 +229,78 @@ fxstr_expect_failure(FXSTR_RUNTIME_CONCAT_LITERAL SOURCES [=[
 int main() {
     fxstr::fixed_string<3> text = "abc";
     auto joined = fxstr::concat(text, "d");
-    (void)joined;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_RUNTIME_REVERSED_COMPARE_LITERAL SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    return "abc" == text ? 0 : 1;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_RUNTIME_NOT_EQUAL_LITERAL SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    return text != "abc" ? 0 : 1;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_RUNTIME_LESS_LITERAL SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    return text < "abd" ? 0 : 1;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_RUNTIME_REVERSED_LESS_LITERAL SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    return "abb" < text ? 0 : 1;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_RUNTIME_SPACESHIP_LITERAL SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    auto order = text <=> "abc";
+}
+]=])
+
+fxstr_expect_failure(FXSTR_RUNTIME_REVERSED_PLUS_LITERAL SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    auto joined = "d" + text;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_RUNTIME_REVERSED_CONCAT_LITERAL SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    auto joined = fxstr::concat("d", text);
+}
+]=])
+
+fxstr_expect_failure(FXSTR_CONSTEVAL_LITERAL_FROM_RUNTIME_ARRAY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    char source[4] = "abc";
+    fxstr::fixed_string<3> text(source);
+}
+]=])
+
+fxstr_expect_failure(FXSTR_CONSTEVAL_COMPARE_RUNTIME_ARRAY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    char source[4] = "abc";
+    return text == source ? 0 : 1;
 }
 ]=])
