@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.1 -->
+<!-- Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE -->
 <!-- Copyright (c) 2026 0329-at -->
 # Changelog
 
@@ -6,19 +7,42 @@ All notable changes to fxstr are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-30
+
+### Added
+
+- Tests for iterator-constructor length mismatches, unterminated arrays in literal
+  construction/concatenation/comparison, and misuse of `consteval` overloads.
+- A minimum-toolchain CI job for GCC 13.
+- The `Rights-Reserved` TDM notice in every source, build and documentation file that
+  already carried an SPDX identifier.
 
 ### Changed
 
 - Relicensed from MIT to the MIT + No Capture License (MITNC-1.1). `LICENSE` now holds
-  the MITNC-1.1 text with the project's copyright line, and the SPDX identifier in
-  every source file is `LicenseRef-MITNC-1.1`. MITNC-1.1 grants MIT-style permissions
-  to everyone except "Excluded Parties": entities whose Controlled Group trains a
+  the MITNC-1.1 text with the project's copyright line; every source file now carries
+  `LicenseRef-MITNC-1.1` together with the `Rights-Reserved` TDM notice from the
+  MITNC-1.1 adoption guide. MITNC-1.1 grants MIT-style permissions to everyone except
+  "Excluded Parties": entities whose Controlled Group trains a
   general-purpose or foundation model on publicly available third-party works and then
   restricts lawful research on that model or gates a frontier model to an exclusive
   group. It is a source-available license derived from MIT, not an OSI-approved
   open-source license. Releases up to and including v1.1.0 were published under the MIT
   License and remain available under those terms.
+- `README.md` and `README.zh-CN.md` rewritten around installation, package consumption,
+  typical scenarios and everyday usage instead of implementation details.
+- CMake `FetchContent` dependencies are pinned to release archives with SHA-256 checks,
+  and the negative compile project is configured with the same compiler and flags as the
+  main build.
+- Copying a single header now explicitly requires shipping `LICENSE` and `COPYRIGHT`
+  with it.
+
+### Fixed
+
+- The header compiles with `-fno-char8_t` / `/Zc:char8_t-`; `fixed_u8string` is omitted
+  when `char8_t` is unavailable.
+- The generated `fxstr.pc` derives its prefix from the installed location, including
+  multiarch libdirs such as `lib/x86_64-linux-gnu`.
 
 ## [1.1.0] - 2026-12-18
 

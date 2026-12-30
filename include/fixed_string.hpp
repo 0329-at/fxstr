@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.1
+// Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 // Copyright (c) 2026 0329-at
+// Distributed under MITNC-1.1; keep LICENSE and COPYRIGHT with this header when redistributing.
 //
 // fixed_string.hpp -- a zero-dependency, header-only fixed-capacity string for C++20.
 //
@@ -32,10 +34,12 @@
 #define FXSTR_HAS_FORMAT 1
 #endif
 
-// Contract checks are configurable per translation unit:
+// Contract checks are configurable for the whole program:
 //   * define FXSTR_NO_CHECKS to compile them out; a violated precondition is then undefined
 //     behaviour;
 //   * define FXSTR_ASSERT(condition) to replace the default assert() handler.
+// Every translation unit must agree on both macros: they change the definitions of inline
+// functions, so mixing settings across translation units violates the one-definition rule.
 #ifndef FXSTR_ASSERT
 #define FXSTR_ASSERT(condition) assert(condition)
 #endif
@@ -541,8 +545,10 @@ constexpr void swap(basic_fixed_string<CharT, N>& lhs, basic_fixed_string<CharT,
 // ---------- Common aliases ----------
 template <std::size_t N>
 using fixed_string = basic_fixed_string<char, N>;
+#if defined(__cpp_char8_t)
 template <std::size_t N>
 using fixed_u8string = basic_fixed_string<char8_t, N>;
+#endif
 template <std::size_t N>
 using fixed_u16string = basic_fixed_string<char16_t, N>;
 template <std::size_t N>

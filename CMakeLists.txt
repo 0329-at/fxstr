@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 # Copyright (c) 2026 0329-at
 # fxstr: a zero-dependency, header-only fixed-capacity string for C++20.
 cmake_minimum_required(VERSION 3.20)
-project(fxstr VERSION 1.1.0 LANGUAGES CXX)
+project(fxstr VERSION 1.2.0 LANGUAGES CXX)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
 
 include(GNUInstallDirs)
 
@@ -35,9 +39,8 @@ if(FXSTR_BUILD_TESTS OR FXSTR_BUILD_EXAMPLES)
         include(FetchContent)
         set(FMT_INSTALL OFF CACHE BOOL "" FORCE)
         FetchContent_Declare(fmt
-            GIT_REPOSITORY https://github.com/fmtlib/fmt.git
-            GIT_TAG 12.2.1
-            GIT_SHALLOW TRUE)
+            URL https://github.com/fmtlib/fmt/archive/208219daff58f2a7438f6931cc2ddc358acf33ef.tar.gz
+            URL_HASH SHA256=c1106d5352f722a9ed1a822ec64d8ac6513db865bd218cb5e89a6a560c35a3b6)  # v12.2.1
         FetchContent_MakeAvailable(fmt)
     endif()
 endif()
@@ -53,9 +56,8 @@ if(FXSTR_BUILD_TESTS)
         set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
         set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
         FetchContent_Declare(googletest
-            GIT_REPOSITORY https://github.com/google/googletest.git
-            GIT_TAG v1.17.0
-            GIT_SHALLOW TRUE)
+            URL https://github.com/google/googletest/archive/52eb8108c5bdec04579160ae17225d66034bd723.tar.gz
+            URL_HASH SHA256=745c55415660044610f7fcd3af7a6420d5de16a7dbb9ebfe2e131275676232be)  # v1.17.0
         FetchContent_MakeAvailable(googletest)
     endif()
 
@@ -71,14 +73,38 @@ if(FXSTR_BUILD_TESTS)
     target_link_libraries(fxstr_test PRIVATE fxstr::fxstr GTest::gtest fmt::fmt)
     add_test(NAME fxstr_test COMMAND fxstr_test)
 
+    # Contract violations abort, so run them in a child process instead of inside GoogleTest.
+    add_executable(fxstr_contract_test test/contract_abort.cpp)
+    target_link_libraries(fxstr_contract_test PRIVATE fxstr::fxstr)
+    foreach(case too_many:abcd too_few:ab)
+        string(REPLACE ":" ";" case_parts "${case}")
+        list(GET case_parts 0 case_name)
+        list(GET case_parts 1 case_input)
+        add_test(NAME fxstr_contract_abort_${case_name}
+            COMMAND ${CMAKE_COMMAND}
+                "-DTEST_EXECUTABLE=$<TARGET_FILE:fxstr_contract_test>"
+                "-DTEST_ARGS=${case_input}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/test/expect_abort.cmake")
+    endforeach()
+
     # Every snippet in test/negative/ is a misuse the library has to reject; that project
     # only configures when all of them fail to compile.
+    # Configure the negative project with the same compiler and options as this build.
+    set(FXSTR_NEGATIVE_CONFIGURE_ARGS
+        -G "${CMAKE_GENERATOR}"
+        -S "${CMAKE_CURRENT_SOURCE_DIR}/test/negative"
+        -B "${CMAKE_CURRENT_BINARY_DIR}/negative"
+        "-DFXSTR_INCLUDE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/include"
+        "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
+        "-DCMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS}")
+    if(CMAKE_GENERATOR_PLATFORM)
+        list(APPEND FXSTR_NEGATIVE_CONFIGURE_ARGS -A "${CMAKE_GENERATOR_PLATFORM}")
+    endif()
+    if(CMAKE_GENERATOR_TOOLCHAIN)
+        list(APPEND FXSTR_NEGATIVE_CONFIGURE_ARGS -T "${CMAKE_GENERATOR_TOOLCHAIN}")
+    endif()
     add_test(NAME fxstr_negative_compile_tests
-        COMMAND ${CMAKE_COMMAND}
-            -G "${CMAKE_GENERATOR}"
-            -S "${CMAKE_CURRENT_SOURCE_DIR}/test/negative"
-            -B "${CMAKE_CURRENT_BINARY_DIR}/negative"
-            "-DFXSTR_INCLUDE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/include")
+        COMMAND ${CMAKE_COMMAND} ${FXSTR_NEGATIVE_CONFIGURE_ARGS})
 endif()
 
 if(FXSTR_BUILD_EXAMPLES)
@@ -114,6 +140,16 @@ if(FXSTR_IS_TOP_LEVEL)
         ${CMAKE_CURRENT_BINARY_DIR}/fxstrConfigVersion.cmake
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/fxstr)
 
+    # Derive the pkg-config prefix from the installed .pc location so it also works
+    # for multiarch libdirs such as lib/x86_64-linux-gnu.
+    set(FXSTR_PC_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
+    if(IS_ABSOLUTE "${FXSTR_PC_INSTALL_DIR}")
+        set(FXSTR_PC_INSTALL_DIR_FULL "${FXSTR_PC_INSTALL_DIR}")
+    else()
+        set(FXSTR_PC_INSTALL_DIR_FULL "${CMAKE_INSTALL_PREFIX}/${FXSTR_PC_INSTALL_DIR}")
+    endif()
+    file(RELATIVE_PATH FXSTR_PC_PREFIX_RELATIVE
+        "${FXSTR_PC_INSTALL_DIR_FULL}" "${CMAKE_INSTALL_PREFIX}")
     configure_file(cmake/fxstr.pc.in ${CMAKE_CURRENT_BINARY_DIR}/fxstr.pc @ONLY)
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/fxstr.pc
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)

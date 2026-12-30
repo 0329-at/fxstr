@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 # Copyright (c) 2026 0329-at
-prefix=${pcfiledir}/../..
+prefix=${pcfiledir}/@FXSTR_PC_PREFIX_RELATIVE@
 includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
 
 Name: fxstr

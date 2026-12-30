@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.1
+// Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 // Copyright (c) 2026 0329-at
 //
 /// @file spec_test.cpp
-/// @brief The class exposes exactly what P3094R6 specifies: member types, capacity members,
-///        constructors and signatures. Most checks are static_asserts, so a deviation breaks
-///        the build rather than a test run.
+/// @brief The class exposes the hosted C++20 subset of P3094R6: member types, capacity
+///        members, constructors and signatures. Most checks are static_asserts, so a
+///        deviation breaks the build rather than a test run.
 
 #include <fixed_string.hpp>
 #include <gtest/gtest.h>

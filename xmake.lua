@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-MITNC-1.1
+-- Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 -- Copyright (c) 2026 0329-at
 -- fxstr: a zero-dependency, header-only fixed-capacity string for C++20.
 set_project("fxstr")
-set_version("1.1.0")
+set_version("1.2.0")
 
 add_rules("mode.debug", "mode.release")
 
@@ -95,6 +96,7 @@ target("fxstr_test")
     add_deps("fxstr")
     add_packages("gtest", "fmt")
     add_files("test/*.cpp")
+    remove_files("test/contract_abort.cpp")  -- separate CTest helper; see CMakeLists.txt
     add_tests("fxstr")
 
 for _, name in ipairs({ "01_unit_symbols", "02_http_request", "03_runtime_dispatch" }) do

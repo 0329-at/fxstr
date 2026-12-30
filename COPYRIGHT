@@ -14,14 +14,16 @@ model unrestricted (Section 2(a)(i)), or offers a frontier model only to an excl
 group while withholding substantially equivalent capabilities from the public (Section
 2(a)(ii)).
 
-Every source file records its license and copyright with SPDX identifiers:
+Every source file records its license, copyright and TDM reservation with these lines:
 
     SPDX-License-Identifier: LicenseRef-MITNC-1.1
+    Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
     Copyright (c) 2026 0329-at
 
 Section 1 of the license requires the copyright notice, this entire license (including
 Sections 1 and 2), the SPDX identifier and any attribution or rights-management
 identifier the author links to it to be kept in every copy or substantial portion of
-the work, so keep LICENSE and these two lines with the code when redistributing.
+the work, so keep LICENSE and these three lines with the code when redistributing.
 
-Use exactly the two lines above when a copyright notice is required elsewhere.
+Use exactly the three lines above when the copyright and rights-management notice is
+required elsewhere.

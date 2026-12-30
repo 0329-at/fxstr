@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 # Negative compile tests: every snippet below is a misuse that the library must reject.
 # The configure step fails when one of them compiles, which keeps the diagnostics enforced.
 cmake_minimum_required(VERSION 3.20)
@@ -167,5 +168,83 @@ int main() {
     constexpr fxstr::basic_fixed_string<int, 2> values{1, 2};
     constexpr auto text = fxstr::concat(values);
     (void)text;
+}
+]=])
+
+# Literal construction, concatenation and comparison reject arrays without a terminator
+# instead of silently dropping or reading past the final character.
+fxstr_expect_failure(FXSTR_LITERAL_UNTERMINATED_ARRAY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr char bad[4] = {'a', 'b', 'c', 'd'};
+    constexpr fxstr::fixed_string<3> text(bad);
+    (void)text;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_PLUS_LITERAL_UNTERMINATED_ARRAY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr fxstr::fixed_string<1> left = "a";
+    constexpr char bad[2] = {'b', 'c'};
+    constexpr auto text = left + bad;
+    (void)text;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_LITERAL_PLUS_UNTERMINATED_ARRAY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr fxstr::fixed_string<1> right = "a";
+    constexpr char bad[2] = {'b', 'c'};
+    constexpr auto text = bad + right;
+    (void)text;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_COMPARE_LITERAL_UNTERMINATED_ARRAY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr fxstr::fixed_string<1> left = "a";
+    constexpr char bad[2] = {'b', 'c'};
+    constexpr bool same = left == bad;
+    (void)same;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_SPACESHIP_LITERAL_UNTERMINATED_ARRAY SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    constexpr fxstr::fixed_string<1> left = "a";
+    constexpr char bad[2] = {'b', 'c'};
+    constexpr auto order = left <=> bad;
+    (void)order;
+}
+]=])
+
+# Operations whose overloads are consteval reject runtime operands.
+fxstr_expect_failure(FXSTR_RUNTIME_COMPARE_LITERAL SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    return text == "abc" ? 0 : 1;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_RUNTIME_PLUS_LITERAL SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    auto joined = text + "d";
+    (void)joined;
+}
+]=])
+
+fxstr_expect_failure(FXSTR_RUNTIME_CONCAT_LITERAL SOURCES [=[
+#include <fixed_string.hpp>
+int main() {
+    fxstr::fixed_string<3> text = "abc";
+    auto joined = fxstr::concat(text, "d");
+    (void)joined;
 }
 ]=])
